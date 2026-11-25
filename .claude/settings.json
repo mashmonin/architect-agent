@@ -1,0 +1,13 @@
+{
+  "enabledMcpjsonServers": [
+    "structurizr"
+  ],
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": [
+      "mcp__structurizr__validate"
+    ]
+  }
+}
+
+
