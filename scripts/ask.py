@@ -1,12 +1,18 @@
-"""Агент с read_file и роутером.
+"""Агент с read_file, роутером и маскированием.
 Запуск: uv run python scripts/ask.py <проект> "<вопрос>" [--command validate] [--model M] [--config файл]"""
 import argparse
 import sys
 
 from architect.agent import run_agent
 from architect.config import DEFAULT_CONFIG, load_config
+from architect.gateway import MaskingError, build_masker
 from architect.llm import LLMError
 from architect.router import FallbackChat, resolve_chain
+
+
+def warn(text):
+    print(text, file=sys.stderr)
+
 
 ap = argparse.ArgumentParser()
 ap.add_argument("project")
@@ -18,10 +24,11 @@ args = ap.parse_args()
 
 cfg = load_config(args.config)
 chain = resolve_chain(cfg, args.command, args.model)
-chat = FallbackChat(chain, notify=lambda t: print(t, file=sys.stderr))
+chat = FallbackChat(chain, notify=warn)
 try:
+    masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=warn)
     print(run_agent(chain[0], [{"role": "user", "content": args.question}], args.project,
-                    api_base=cfg.api_base, max_steps=cfg.max_steps, chat=chat))
-except LLMError as e:
+                    api_base=cfg.api_base, max_steps=cfg.max_steps, chat=chat, masker=masker))
+except (LLMError, MaskingError) as e:
     raise SystemExit(f"Ошибка: {e}")
 print(f"[модель: {chat.current}]", file=sys.stderr)

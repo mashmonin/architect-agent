@@ -287,3 +287,20 @@ class Masker:
 
     def __repr__(self):  # без значений
         return f"Masker(categories={sorted(self.categories)}, counts={self.counts()})"
+
+
+def build_masker(categories, terms_file, notify=None):
+    """Собрать Masker из настроек конфига и предупредить о слабой защите.
+
+    Ошибка в файле словаря (MaskingError) пробрасывается: агент не должен стартовать
+    с неработающей защитой. notify(text) получает предупреждения (в них нет значений).
+    """
+    notify = notify or (lambda text: None)
+    categories = frozenset(categories)
+    terms = load_terms(terms_file)
+    if not categories:
+        notify("⚠️ Маскирование отключено (masking.categories пуст): данные уйдут наружу как есть")
+    elif "names" in categories and terms.is_empty:
+        notify(f"⚠️ Словарь названий пуст или не найден ({Path(terms_file).name}): "
+               "названия систем, компаний и ФИО маскироваться не будут")
+    return Masker(categories=categories, terms=terms)
