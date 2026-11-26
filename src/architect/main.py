@@ -13,6 +13,9 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] == "mcp":
         return _run_mcp(argv[1:])
+    if argv and argv[0] == "scan":  # сторож — часть ядра, LiteLLM не нужен
+        from architect.core.scan import main as scan_main
+        return scan_main(argv[1:])
     try:
         from architect.cli.app import main as cli_main
     except ModuleNotFoundError as e:
