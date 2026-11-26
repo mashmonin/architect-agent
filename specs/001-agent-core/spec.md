@@ -26,5 +26,5 @@ HTTP API, Telegram-бот, стриминг ответа, выбор модел�
 
 ## Открытые вопросы
 - Какие провайдеры подключаем первыми (Claude, OpenAI-совместимые, Ollama, GigaChat/YandexGPT)? Пользователь сказал только «хочу роутер моделей».
-- Запускать MCP Structurizr через `npx mcp-remote https://mcp.structurizr.com/mcp` (как в DemoProject) — подтвердить.
+- ~~Запускать MCP Structurizr через `npx mcp-remote …`~~ — подтверждено, решено в ADR 0007 (с флагом `-y`).
 - Должна ли `generate-increment` писать файлы в проект или только выводить DSL?
