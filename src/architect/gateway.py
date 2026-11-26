@@ -4,22 +4,29 @@ find() возвращает позиции чувствительных фраг
 (<EMAIL_1>) и возвращает исходные значения обратно (mask / unmask).
 
 Это best-effort: шаблоны находят типовые форматы, но не дают гарантии.
-Названия систем и ФИО шаблонами не найти — для них будет словарь (задача 3).
+Названия систем и ФИО шаблонами не найти — для них словарь masking.local.yaml (класс Terms).
 """
 import re
 from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]  # корень репозитория
+DEFAULT_TERMS = ROOT / "masking.local.yaml"  # словарь лежит вне git
 
 # категории из architect.yaml -> какие виды данных в них входят
 CATEGORIES = {
     "secrets": ("SECRET",),
-    "personal": ("EMAIL", "PHONE"),
+    "personal": ("EMAIL", "PHONE", "PERSON"),
     "infrastructure": ("URL", "HOST", "IP"),
+    "names": ("NAME",),
 }
 ALL_CATEGORIES = frozenset(CATEGORIES)
 _KIND_CATEGORY = {kind: cat for cat, kinds in CATEGORIES.items() for kind in kinds}
 
 # при совпадении диапазонов побеждает вид с меньшим номером
-_PRIORITY = {"SECRET": 0, "URL": 1, "EMAIL": 2, "HOST": 3, "IP": 4, "PHONE": 5}
+_PRIORITY = {"SECRET": 0, "URL": 1, "EMAIL": 2, "HOST": 3, "IP": 4, "PHONE": 5, "PERSON": 6, "NAME": 7}
 
 
 @dataclass(frozen=True)
@@ -92,14 +99,18 @@ def _candidates(text):
             yield Match("PHONE", *m.span())
 
 
-def find(text, categories=ALL_CATEGORIES):
+def find(text, categories=ALL_CATEGORIES, terms=None):
     """Найти чувствительные фрагменты. Возвращает непересекающиеся Match по порядку в тексте.
 
     categories -- какие категории искать (по умолчанию все).
+    terms      -- словарь названий и ФИО (Terms); без него NAME и PERSON не находятся.
     При пересечении побеждает тот, что начинается раньше; при равном начале — длиннее, затем по приоритету.
     """
     wanted = {kind for cat in categories for kind in CATEGORIES[cat]}
-    found = [c for c in _candidates(text) if c.kind in wanted]
+    candidates = list(_candidates(text))
+    if terms is not None:
+        candidates.extend(terms.matches(text))
+    found = [c for c in candidates if c.kind in wanted]
     found.sort(key=lambda m: (m.start, -(m.end - m.start), _PRIORITY[m.kind]))
     result, last_end = [], 0
     for m in found:
@@ -109,10 +120,79 @@ def find(text, categories=ALL_CATEGORIES):
     return result
 
 
-# ---- Masker: замена на заглушки и обратная подстановка ----
+# ---- словарь названий и ФИО ----
 
 class MaskingError(Exception):
     """Маскирование не удалось. В сообщении никогда нет исходных значений (fail-closed)."""
+
+
+MIN_TERM_LENGTH = 3  # короче — слишком много ложных замен
+_TERM_KEYS = {"names": "NAME", "people": "PERSON"}
+
+
+class Terms:
+    """Словарь слов, которые нельзя найти шаблоном: названия систем/компаний и ФИО.
+
+    Совпадение — целое слово, без учёта регистра, пробелы внутри термина = любые пробелы/переносы;
+    при пересечении побеждает самое длинное. Склонения (Иванова вместо Иванов) не находятся —
+    их нужно перечислить отдельными словами.
+    """
+
+    def __init__(self, names=(), people=()):
+        self._count = {"NAME": len(set(names)), "PERSON": len(set(people))}
+        self._patterns = []
+        for kind, items in (("NAME", names), ("PERSON", people)):
+            words = sorted(set(items), key=len, reverse=True)  # длинные первыми
+            if words:
+                alternatives = "|".join(r"\s+".join(re.escape(p) for p in w.split()) for w in words)
+                self._patterns.append((kind, re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.I)))
+
+    @property
+    def is_empty(self):
+        return not self._patterns
+
+    def matches(self, text):
+        for kind, pattern in self._patterns:
+            for m in pattern.finditer(text):
+                yield Match(kind, *m.span())
+
+    def __repr__(self):  # только количество, без слов
+        return f"Terms(names={self._count['NAME']}, people={self._count['PERSON']})"
+
+
+def load_terms(path=DEFAULT_TERMS):
+    """Прочитать словарь из masking.local.yaml. Нет файла — пустой словарь.
+
+    Ошибки в файле останавливают работу (fail-closed): опечатка в ключе не должна
+    тихо оставлять данные без защиты. В сообщениях нет самих слов из словаря.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return Terms()
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        line = getattr(getattr(e, "problem_mark", None), "line", None)
+        where = f", строка {line + 1}" if line is not None else ""
+        raise MaskingError(f"Не удалось разобрать {path.name}{where}") from None
+    if not isinstance(data, dict):
+        raise MaskingError(f"{path.name}: ожидался словарь с ключами {', '.join(_TERM_KEYS)}")
+    unknown = set(data) - set(_TERM_KEYS)
+    if unknown:
+        raise MaskingError(f"{path.name}: неизвестных ключей — {len(unknown)} (допустимо: {', '.join(_TERM_KEYS)})")
+    lists = {}
+    for key in _TERM_KEYS:
+        items = data.get(key) or []
+        if not isinstance(items, list):
+            raise MaskingError(f"{path.name}: {key} должен быть списком")
+        for i, item in enumerate(items, 1):
+            if not isinstance(item, str) or len(item.strip()) < MIN_TERM_LENGTH:
+                raise MaskingError(f"{path.name}: {key}[{i}] — нужна строка не короче {MIN_TERM_LENGTH} символов")
+        lists[key] = [item.strip() for item in items]
+    return Terms(names=lists["names"], people=lists["people"])
+
+
+# ---- Masker: замена на заглушки и обратная подстановка ----
 
 
 # <EMAIL_1>, а также мелкие искажения модели: <email_1>, < EMAIL 1 >, \<EMAIL_1\>
@@ -130,8 +210,9 @@ class Masker:
     unmask подставит на её место значение из таблицы.
     """
 
-    def __init__(self, categories=ALL_CATEGORIES):
+    def __init__(self, categories=ALL_CATEGORIES, terms=None):
         self.categories = frozenset(categories)
+        self.terms = terms
         self._by_value = {}        # (вид, значение) -> заглушка
         self._by_placeholder = {}  # (вид, номер) -> значение
         self._next = {}            # вид -> следующий номер
@@ -142,7 +223,7 @@ class Masker:
             raise MaskingError(f"ожидалась строка, получено {type(text).__name__}")
         try:
             out, pos = [], 0
-            for m in find(text, self.categories):
+            for m in find(text, self.categories, self.terms):
                 out.append(text[pos:m.start])
                 out.append(self._placeholder(m.kind, text[m.start:m.end]))
                 pos = m.end
