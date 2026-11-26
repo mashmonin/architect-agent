@@ -21,13 +21,18 @@ from architect.core.gateway import MaskingError, build_masker
 from architect.core.mcp_client import McpSession
 from architect.core.scan import SCAN
 from architect.core.structurizr import structurizr_tools
-from architect.core.tools import READ_DSL, ToolSet
+from architect.core.prompts import COMMANDS, DESCRIPTIONS, TEXT_COMMANDS, host_prompt
+from architect.core.tools import ToolSet, make_read_dsl
 
+# Codex гарантированно читает только первые 512 символов — держим текст коротким и самодостаточным
 INSTRUCTIONS = (
     "Инструменты для работы с архитектурной моделью Structurizr DSL проекта. Путь всегда относительно корня проекта. "
     "read_dsl возвращает всю модель одним текстом (директивы !include развёрнуты), validate проверяет её через "
     "Structurizr, inspect возвращает замечания по качеству модели, scan показывает, где в файлах лежат чувствительные данные."
 )
+# 25 000 токенов (лимит вывода MCP в Claude Code по умолчанию) × 2–3 символа на токен, с запасом
+DEFAULT_MAX_OUTPUT_CHARS = 60_000
+MIN_MAX_OUTPUT_CHARS = 100
 
 
 class LazyRemote:
@@ -81,9 +86,28 @@ def _register(server, tools, name, project, masker):
     server.add_tool(handler, name=name, description=description)
 
 
-def build_server(project, config: CoreConfig, masker, remote_enabled=True):
+def _register_prompts(server, remote_enabled):
+    """Команды как MCP-промпты: в Claude Code это слэш-команды /mcp__architect__<команда>."""
+    def make(command):
+        description = DESCRIPTIONS[command]
+        if command in TEXT_COMMANDS:
+            @server.prompt(name=command, description=description)
+            def with_text(text: Annotated[str, Field(description="текст пользователя для команды")]) -> str:
+                return host_prompt(command, text)
+        else:
+            @server.prompt(name=command, description=description)
+            def without_text() -> str:
+                return host_prompt(command)
+
+    for command in COMMANDS:
+        if command == "validate" and not remote_enabled:  # без удалённого сервиса проверять нечем
+            continue
+        make(command)
+
+
+def build_server(project, config: CoreConfig, masker, remote_enabled=True, max_output_chars=DEFAULT_MAX_OUTPUT_CHARS):
     """Собрать сервер. Возвращает (сервер, удалённый клиент или None) — второй нужно закрыть при выходе."""
-    tools = ToolSet(READ_DSL, SCAN)
+    tools = ToolSet(make_read_dsl(max_output_chars), SCAN)
     remote = None
     if remote_enabled:
         remote = LazyRemote(config.mcp or McpConfig())
@@ -92,6 +116,7 @@ def build_server(project, config: CoreConfig, masker, remote_enabled=True):
     server = MCPServer("architect", instructions=INSTRUCTIONS)
     for name in tools.names:
         _register(server, tools, name, project, masker)
+    _register_prompts(server, remote_enabled)
     return server, remote
 
 
@@ -105,15 +130,30 @@ def load_project_config(project: Path, explicit=None) -> CoreConfig:
     return CoreConfig(masking=MaskingConfig(terms_file=project / "masking.local.yaml"))
 
 
-def main(argv=None) -> int:
+def _output_limit(value):
+    number = int(value)
+    if number < MIN_MAX_OUTPUT_CHARS:
+        raise argparse.ArgumentTypeError(f"не меньше {MIN_MAX_OUTPUT_CHARS}")
+    return number
+
+
+def build_parser():
     parser = argparse.ArgumentParser(
         prog="architect mcp",
-        description="MCP-сервер архитектора для Claude Code и Codex (stdio). Инструменты: read_dsl, scan, validate, inspect.")
+        description="MCP-сервер архитектора для Claude Code и Codex (stdio). Инструменты: read_dsl, scan, validate, inspect; "
+                    "команды — как MCP-промпты.")
     parser.add_argument("--project", default=".", help="корень проекта (по умолчанию текущая папка); вне него сервер ничего не читает")
     parser.add_argument("--config", default=None, help="architect.yaml (секции masking и mcp)")
     parser.add_argument("--no-remote", action="store_true",
                         help="не использовать удалённый Structurizr: инструменты validate и inspect не регистрируются")
-    args = parser.parse_args(argv)
+    parser.add_argument("--max-output-chars", type=_output_limit, default=DEFAULT_MAX_OUTPUT_CHARS, metavar="N",
+                        help=f"предел размера вывода read_dsl в символах (по умолчанию {DEFAULT_MAX_OUTPUT_CHARS}: "
+                             "укладывается в лимит вывода MCP Claude Code в 25 000 токенов)")
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
 
     project = Path(args.project).expanduser().resolve()
     try:
@@ -126,7 +166,8 @@ def main(argv=None) -> int:
         print(f"Ошибка: {e}", file=sys.stderr)
         return 2
 
-    server, remote = build_server(project, config, masker, remote_enabled=not args.no_remote)
+    server, remote = build_server(project, config, masker, remote_enabled=not args.no_remote,
+                                  max_output_chars=args.max_output_chars)
     try:
         server.run()  # stdio; завершается, когда хост закрывает ввод
     finally:

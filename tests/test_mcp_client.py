@@ -77,3 +77,8 @@ def test_call_after_exit_is_error():
         pass
     with pytest.raises(McpError, match="не открыта"):
         mcp.call("validate", {"dsl": "ok"})
+
+
+def test_server_without_prompts_gives_an_empty_list_not_an_error():
+    with session() as mcp:
+        assert mcp.prompts == []

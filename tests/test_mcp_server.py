@@ -182,3 +182,72 @@ def test_masking_error_during_a_call_is_a_tool_error_and_nothing_is_sent(env, mo
     with pytest.raises(ToolError, match="отправка отменена"):
         anyio.run(call)
     assert created[0].calls == []                       # удалённый сервис не вызывался
+
+
+# ---- MCP-промпты: команды как слэш-команды хоста (spec 003, B5) ----
+
+def test_commands_are_exposed_as_prompts(env):
+    with serve(env) as s:
+        names = {p.name for p in s.prompts}
+        described = all(p.description for p in s.prompts)
+    assert names == {"validate", "analyze", "requirements", "increment"} and described
+
+
+def test_validate_prompt_is_hidden_without_the_remote(env):
+    with serve(env, "--no-remote") as s:
+        assert {p.name for p in s.prompts} == {"analyze", "requirements", "increment"}
+
+
+def test_text_commands_take_a_text_argument_the_others_take_none(env):
+    with serve(env) as s:
+        args = {p.name: [a for a, _ in p.arguments] for p in s.prompts}
+    assert args == {"validate": [], "analyze": [], "requirements": ["text"], "increment": ["text"]}
+
+
+def test_prompt_body_is_the_command_prompt_plus_the_users_input(env):
+    from architect.core.prompts import load_prompt
+    with serve(env) as s:
+        validate = s.get_prompt("validate")
+        increment = s.get_prompt("increment", {"text": "Добавить модуль отчётов"})
+    assert load_prompt("validate").strip() in validate and "Выполни команду" in validate
+    assert load_prompt("increment").strip() in increment and "Добавить модуль отчётов" in increment
+    assert "read_dsl" in increment and "собственный инструмент чтения файлов" in validate   # пояснение для хоста
+
+
+def test_empty_text_for_a_text_command_is_an_error_not_an_empty_prompt(env):
+    with serve(env) as s:
+        with pytest.raises(Exception):
+            s.get_prompt("requirements", {"text": "   "})
+
+
+# ---- лимит вывода read_dsl под лимиты хоста (spec 003, B5) ----
+
+def test_read_dsl_output_is_cut_at_the_configured_limit_with_a_way_out(env):
+    with serve(env, "--max-output-chars", "100") as s:
+        text = s.call("read_dsl", PATH).text
+    assert "[модель обрезана" in text and "--max-output-chars" in text and "MAX_MCP_OUTPUT_TOKENS" in text
+    assert len(text) < 700
+
+
+def test_default_limit_fits_claude_codes_default_output_budget(env):
+    from architect.mcp_server.server import DEFAULT_MAX_OUTPUT_CHARS
+    assert 20_000 <= DEFAULT_MAX_OUTPUT_CHARS <= 75_000      # 25 000 токенов × 2–3 символа на токен
+
+
+def test_a_small_model_is_not_cut_by_the_default_limit(env):
+    with serve(env) as s:
+        assert "обрезана" not in s.call("read_dsl", PATH).text
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "50"])
+def test_nonsensical_limit_is_a_startup_error(env, value):
+    with pytest.raises(Exception):
+        with serve(env, "--max-output-chars", value):
+            pass
+
+
+# ---- instructions: Codex гарантированно читает только первые 512 символов ----
+
+def test_server_instructions_fit_into_codexs_guaranteed_512_chars():
+    from architect.mcp_server.server import INSTRUCTIONS
+    assert len(INSTRUCTIONS) <= 512

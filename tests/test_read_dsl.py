@@ -56,7 +56,14 @@ def test_include_escaping_the_project_is_refused(project):
 def test_huge_model_is_truncated(project, monkeypatch):
     monkeypatch.setattr(tools_module, "MAX_FILE_CHARS", 50)
     text = read_dsl(project).text
-    assert text.endswith("[модель обрезана]") and len(text) < 100
+    assert text.startswith("workspace") and "[модель обрезана: показано 50 из " in text   # пометка с цифрами и выходом
+    assert text.index("\n... [модель обрезана") == 50    # ровно 50 символов модели, затем пометка
+
+
+def test_explicit_limit_beats_the_module_default(project):
+    from architect.core.tools import make_read_dsl
+    text = make_read_dsl(40).run(project, {"path": "workspace.dsl"}, None).text
+    assert "показано 40 из" in text
 
 
 def test_model_reaches_llm_masked_in_dsl_mode(project):

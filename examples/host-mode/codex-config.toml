@@ -1,0 +1,8 @@
+# Добавьте в ~/.codex/config.toml (или в .codex/config.toml доверенного проекта).
+# Таймауты увеличены: по умолчанию у Codex 10 с на старт и 60 с на вызов, а первый `validate`
+# запускает npx и может не уложиться.
+[mcp_servers.architect]
+command = "uv"
+args = ["run", "--project", "/ABSOLUTE/PATH/TO/architect-agent", "architect", "mcp", "--project", "."]
+startup_timeout_sec = 30
+tool_timeout_sec = 180

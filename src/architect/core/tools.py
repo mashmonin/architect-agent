@@ -107,14 +107,26 @@ READ_FILE = Tool(
 
 # ---- read_dsl ----
 
-def _run_read_dsl(project, args, masker):
-    try:
-        text = flatten(project, args.get("path", "")).text
-    except DslError as e:
-        raise ToolError(str(e)) from None
-    if len(text) > MAX_FILE_CHARS:
-        text = text[:MAX_FILE_CHARS] + "\n... [модель обрезана]"
-    return ToolResult(text, dsl=True)  # это код DSL: маскируется в DSL-режиме (ADR 0006)
+def make_read_dsl_runner(max_chars=None):
+    """max_chars=None — брать MAX_FILE_CHARS в момент вызова (так его подменяют в тестах)."""
+    def run(project, args, masker):
+        try:
+            text = flatten(project, args.get("path", "")).text
+        except DslError as e:
+            raise ToolError(str(e)) from None
+        limit = max_chars if max_chars is not None else MAX_FILE_CHARS
+        if len(text) > limit:
+            text = (text[:limit] + f"\n... [модель обрезана: показано {limit} из {len(text)} символов. "
+                    "Увеличьте --max-output-chars (и MAX_MCP_OUTPUT_TOKENS в Claude Code) или читайте файлы по одному.]")
+        return ToolResult(text, dsl=True)  # это код DSL: маскируется в DSL-режиме (ADR 0006)
+    return run
+
+
+_run_read_dsl = make_read_dsl_runner()
+
+
+def make_read_dsl(max_chars=None) -> Tool:
+    return Tool(spec=READ_DSL.spec, run=make_read_dsl_runner(max_chars))
 
 
 READ_DSL = Tool(

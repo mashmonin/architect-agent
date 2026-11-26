@@ -27,6 +27,14 @@ class ToolInfo:
 
 
 @dataclass
+class PromptInfo:
+    """Промпт сервера (на стороне хоста — слэш-команда): имя, описание и аргументы (имя, обязательный ли)."""
+    name: str
+    description: str
+    arguments: list
+
+
+@dataclass
 class McpResult:
     text: str
     is_error: bool
@@ -39,6 +47,7 @@ class McpSession:
         self.command, self.args, self.timeout = command, list(args), timeout
         self._loop = self._thread = self._main_future = self._session = None
         self._tools, self._error = [], None  # _tools: список ToolInfo
+        self._prompts = []
         self._ready = threading.Event()
 
     # ---- жизненный цикл ----
@@ -71,6 +80,12 @@ class McpSession:
                     self._session = session
                     self._tools = [ToolInfo(t.name, t.description or "", t.input_schema)
                                    for t in (await session.list_tools()).tools]
+                    try:  # у серверов без промптов метод может отсутствовать — это не ошибка
+                        self._prompts = [PromptInfo(p.name, p.description or "",
+                                                    [(a.name, bool(a.required)) for a in (p.arguments or [])])
+                                         for p in (await session.list_prompts()).prompts]
+                    except Exception:
+                        self._prompts = []
                     self._stop = asyncio.Event()
                     self._ready.set()
                     await self._stop.wait()
@@ -109,6 +124,25 @@ class McpSession:
     @property
     def tools(self):
         return list(self._tools)
+
+    @property
+    def prompts(self):
+        return list(self._prompts)
+
+    def get_prompt(self, name, arguments=None) -> str:
+        """Текст промпта (все сообщения подряд). Ошибка сервера — McpError."""
+        if self._session is None:
+            raise McpError("MCP-сессия не открыта")
+
+        async def go():
+            return await self._session.get_prompt(name, arguments)
+
+        future = asyncio.run_coroutine_threadsafe(go(), self._loop)
+        try:
+            result = future.result(self.timeout)
+        except Exception as e:
+            raise McpError(f"Промпт {name} недоступен: {type(e).__name__}") from None
+        return "\n".join(getattr(m.content, "text", "") for m in result.messages)
 
     def call(self, name, arguments, timeout=None) -> McpResult:
         if self._session is None:

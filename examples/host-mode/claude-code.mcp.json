@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "architect": {
+      "command": "uv",
+      "args": [
+        "run", "--project", "/ABSOLUTE/PATH/TO/architect-agent",
+        "architect", "mcp", "--project", "${CLAUDE_PROJECT_DIR:-.}"
+      ]
+    }
+  }
+}
