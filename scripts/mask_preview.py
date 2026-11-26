@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from architect.core.config import DEFAULT_CONFIG, load_core_config
+from architect.core.config import default_config_path, load_core_config
 from architect.core.gateway import MaskingError, build_masker
 from architect.core.preview import collect_files, format_report, preview_file
 
@@ -13,7 +13,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("target", help="файл или папка")
 ap.add_argument("--show-masked", action="store_true", help="напечатать замаскированный текст целиком")
 ap.add_argument("--no-values", action="store_true", help="не печатать исходные значения, только заглушки и счётчики")
-ap.add_argument("--config", default=DEFAULT_CONFIG)
+ap.add_argument("--config", default=default_config_path())
 args = ap.parse_args()
 
 try:

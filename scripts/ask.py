@@ -5,7 +5,7 @@ import sys
 
 from architect.cli.agent import run_agent
 from architect.cli.config import load_config
-from architect.core.config import DEFAULT_CONFIG
+from architect.core.config import default_config_path
 from architect.core.gateway import MaskingError, build_masker
 from architect.cli.llm import LLMError
 from architect.cli.router import FallbackChat, resolve_chain
@@ -21,7 +21,7 @@ ap.add_argument("project")
 ap.add_argument("question")
 ap.add_argument("--command", default=None, help="по какому правилу routes выбрать модель")
 ap.add_argument("--model", default=None, help="разовая смена модели (без fallback)")
-ap.add_argument("--config", default=DEFAULT_CONFIG)
+ap.add_argument("--config", default=default_config_path())
 args = ap.parse_args()
 
 cfg = load_config(args.config)

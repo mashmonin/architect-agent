@@ -2,6 +2,7 @@
 
 default_model, api_base и routes — только автономный режим, см. architect.cli.config.
 """
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -11,6 +12,12 @@ from architect.core.gateway import ALL_CATEGORIES
 
 ROOT = Path(__file__).resolve().parents[3]  # корень репозитория
 DEFAULT_CONFIG = ROOT / "architect.yaml"
+
+
+def default_config_path() -> Path:
+    """Конфиг по умолчанию: переменная ARCHITECT_CONFIG, иначе architect.yaml репозитория (ADR 0014)."""
+    explicit = os.environ.get("ARCHITECT_CONFIG")
+    return Path(explicit).expanduser() if explicit else DEFAULT_CONFIG
 
 
 class ConfigError(Exception):
@@ -63,7 +70,7 @@ def load_project_config(project: Path, explicit=None) -> CoreConfig:
     """Конфиг: --config → <проект>/architect.yaml → общий architect.yaml (если есть) → значения по умолчанию."""
     if explicit:
         return load_core_config(explicit)
-    for candidate in (project / "architect.yaml", DEFAULT_CONFIG):
+    for candidate in (project / "architect.yaml", default_config_path()):
         if candidate.is_file():
             return load_core_config(candidate)
     return CoreConfig(masking=MaskingConfig(terms_file=project / "masking.local.yaml"))

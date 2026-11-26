@@ -124,8 +124,7 @@ def test_explicitly_given_but_missing_config_is_an_error(project):
 
 
 def test_default_config_is_optional_when_not_given(project, monkeypatch):
-    import architect.core.scan as scan
-    monkeypatch.setattr(scan, "DEFAULT_CONFIG", project / "нет.yaml")
+    monkeypatch.setenv("ARCHITECT_CONFIG", str(project / "нет.yaml"))     # конфига по умолчанию нет
     assert main([str(project)]) == 1          # конфига нет — все категории включены, секрет найден
 
 

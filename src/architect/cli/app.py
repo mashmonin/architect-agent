@@ -7,7 +7,7 @@ from architect.cli import llm
 from architect.cli.agent import run_agent
 from architect.cli.config import load_config
 from architect.cli.env import load_env
-from architect.core.config import DEFAULT_CONFIG, ConfigError
+from architect.core.config import ConfigError, default_config_path
 from architect.core.prompts import load_prompt
 from architect.core.gateway import MaskingError, build_masker
 from architect.cli.llm import LLMError
@@ -23,7 +23,7 @@ def build_parser():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--project", default=".", help="директория проекта (по умолчанию текущая); вне неё агент не читает")
     common.add_argument("--model", default=None, help="разовая смена модели (без fallback)")
-    common.add_argument("--config", default=DEFAULT_CONFIG, help="файл конфигурации (architect.yaml)")
+    common.add_argument("--config", default=default_config_path(), help="файл конфигурации (по умолчанию ARCHITECT_CONFIG или architect.yaml)")
 
     parser = argparse.ArgumentParser(prog="architect", description="Агент архитектора: Structurizr DSL + любая LLM")
     sub = parser.add_subparsers(dest="command", required=True, metavar="команда")
@@ -34,7 +34,7 @@ def build_parser():
                                                          "increment": "предложить изменение модели (файлы не меняются)"}[name])
         p.add_argument("text", help=f"{what}; «-» — читать из stdin")
     doctor = sub.add_parser("doctor", help="проверить настройку и подключение (данные проекта не отправляются)")
-    doctor.add_argument("--config", default=DEFAULT_CONFIG, help="файл конфигурации (architect.yaml)")
+    doctor.add_argument("--config", default=default_config_path(), help="файл конфигурации (по умолчанию ARCHITECT_CONFIG или architect.yaml)")
     doctor.add_argument("--ping", action="store_true",
                         help="отправить каждой модели короткий тестовый запрос (тратит квоту; данных проекта в нём нет)")
     doctor.add_argument("--remote", action="store_true",

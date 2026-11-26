@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from architect.core.config import (DEFAULT_CONFIG, ConfigError, McpConfig, MaskingConfig, parse_masking, parse_mcp,
-                                   read_config_file)
+from architect.core.config import (ConfigError, McpConfig, MaskingConfig, default_config_path, parse_masking,
+                                   parse_mcp, read_config_file)
 from architect.core.prompts import COMMANDS
 
 PROXY_PREFIX = "gigachat-proxy/"  # модели корпоративного прокси (ADR 0004)
@@ -51,8 +51,8 @@ class Config:
         return ModelSettings()
 
 
-def load_config(path=DEFAULT_CONFIG) -> Config:
-    path = Path(path)
+def load_config(path=None) -> Config:
+    path = Path(path) if path else default_config_path()
     data = read_config_file(path)
     if "api_base" in data:
         raise ConfigError('api_base больше не задаётся на верхнем уровне: перенесите его в models, например '

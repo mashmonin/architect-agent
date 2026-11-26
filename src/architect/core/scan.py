@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from architect.core.config import DEFAULT_CONFIG, ConfigError, CoreConfig, load_core_config
+from architect.core.config import ConfigError, CoreConfig, default_config_path, load_core_config
 from architect.core.gateway import ALL_CATEGORIES, Masker, MaskingError, build_masker, find
 from architect.core.tools import Tool, ToolError, ToolResult
 from architect.core.preview import collect_files
@@ -140,7 +140,8 @@ def main(argv=None) -> int:
     parser.add_argument("--strict", action="store_true", help="считать ошибкой любые находки, а не только секреты")
     args = parser.parse_args(argv)
     try:
-        cfg_path = Path(args.config) if args.config else (DEFAULT_CONFIG if DEFAULT_CONFIG.is_file() else None)
+        default = default_config_path()
+        cfg_path = Path(args.config) if args.config else (default if default.is_file() else None)
         masking = (load_core_config(cfg_path) if cfg_path else CoreConfig()).masking
         masker = build_masker(masking.categories, masking.terms_file, notify=lambda t: print(t, file=sys.stderr))
         report = scan_target(Path(args.target).expanduser(), masker)

@@ -1,0 +1,34 @@
+# Необязательное расширение: корпоративный прокси к GigaChat с нативным диалектом вызова функций
+# (`functions` вместо OpenAI `tools`; ADR 0003, 0004). Ключи не нужны: прокси сам авторизуется у GigaChat.
+#
+# Как пользоваться (путь к клону подставьте свой):
+#   export ARCHITECT_CONFIG=/путь/к/architect-agent/examples/corporate-proxy.yaml
+#   architect doctor          # проверит адрес прокси и наличие модели в его списке
+#   architect validate --project <проект>
+# или каждый раз: architect validate --config examples/corporate-proxy.yaml --project <проект>
+
+default_model: gigachat-proxy/GigaChat-3-Pro
+max_steps: 10
+
+models:
+  "gigachat-proxy/*":
+    api_base: http://localhost:8081/api/v1       # локальный контейнер прокси
+    # Для стенда за https с корпоративной цепочкой сертификатов (понадобится доступ по VPN):
+    # api_base: https://<адрес стенда>/api/v1
+    # ca_bundle: certs/corp-ca.pem               # путь относительно этого файла; только для gigachat-proxy/
+
+# Правила «команда -> модель» и запасные модели (пример):
+# routes:
+#   validate:
+#     model: gigachat-proxy/GigaChat-3-Pro
+#     fallback: [gigachat-proxy/GigaChat-2]
+
+masking:
+  categories: [secrets, personal, infrastructure, names]
+  terms_file: masking.local.yaml                 # положите рядом с этим файлом; в git не попадает
+
+mcp:
+  structurizr:
+    command: npx
+    args: [-y, mcp-remote, "https://mcp.structurizr.com/mcp"]
+    timeout: 60
