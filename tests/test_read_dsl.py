@@ -3,12 +3,12 @@ import json
 
 import pytest
 
-from architect import tools as tools_module
-from architect.agent import run_agent
-from architect.gateway import Masker, Terms
-from architect.llm import Function, Reply, ToolCall
-from architect.structurizr import TOOLS
-from architect.tools import MAX_FILE_CHARS, default_tools
+from architect.core import tools as tools_module
+from architect.cli.agent import run_agent
+from architect.core.gateway import Masker, Terms
+from architect.cli.llm import Function, Reply, ToolCall
+from architect.core.structurizr import TOOLS
+from architect.core.tools import MAX_FILE_CHARS, default_tools
 
 WORKSPACE = 'workspace "Lavamed" {\n    model {\n        !include "m.dsl"\n    }\n}\n'
 MODEL = 'lavamed = softwareSystem "Lavamed" "Почта ivan@lavamed.ru"\n'

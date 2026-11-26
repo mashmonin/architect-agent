@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from architect.gateway import Masker, Terms
-from architect.preview import collect_files, format_report, preview_file
+from architect.core.gateway import Masker, Terms
+from architect.core.preview import collect_files, format_report, preview_file
 
 REPO = Path(__file__).resolve().parents[1]
 DSL = ('lavamed = softwareSystem "Lavamed" "почта ivan@lavamed.ru, password=Sup3rS3cret"\n'

@@ -3,13 +3,13 @@ import json
 
 import pytest
 
-from architect.agent import run_agent
+from architect.cli.agent import run_agent
 from architect.config import ConfigError, McpConfig, load_config
-from architect.gateway import Masker, MaskingError, Terms
-from architect.llm import Function, Reply, ToolCall
-from architect.mcp_client import McpError, McpResult
-from architect.structurizr import TOOLS, open_tools, structurizr_tools
-from architect.tools import READ_FILE, ToolSet
+from architect.core.gateway import Masker, MaskingError, Terms
+from architect.cli.llm import Function, Reply, ToolCall
+from architect.core.mcp_client import McpError, McpResult
+from architect.core.structurizr import TOOLS, open_tools, structurizr_tools
+from architect.core.tools import READ_FILE, ToolSet
 
 WORKSPACE = ('workspace "Lavamed" "Клиника Lavamed" {\n    model {\n        !include "model.dsl"\n    }\n}\n')
 MODEL = ('        lavamed = softwareSystem "Lavamed" "Контакт ivan@lavamed.ru, сервер 10.0.0.5, password=Sup3rS3cret"\n'

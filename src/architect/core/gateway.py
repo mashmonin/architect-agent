@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[2]  # корень репозитория
+ROOT = Path(__file__).resolve().parents[3]  # корень репозитория
 DEFAULT_TERMS = ROOT / "masking.local.yaml"  # словарь лежит вне git
 
 # категории из architect.yaml -> какие виды данных в них входят

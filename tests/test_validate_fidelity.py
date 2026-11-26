@@ -3,13 +3,14 @@ import json
 
 import pytest
 
-from architect import cli, llm
-from architect.agent import run_agent
+from architect.cli import app as cli
+from architect.cli import llm
+from architect.cli.agent import run_agent
 from architect.config import load_prompt
-from architect.llm import Function, Reply, ToolCall
-from architect.mcp_client import McpResult
-from architect.structurizr import structurizr_tools
-from architect.tools import ToolSet
+from architect.cli.llm import Function, Reply, ToolCall
+from architect.core.mcp_client import McpResult
+from architect.core.structurizr import structurizr_tools
+from architect.core.tools import ToolSet
 
 OK_VERDICT = "Результат валидации: ✅  - ошибок не найдено"
 ERR_VERDICT = "Результат валидации: ❌  - ошибки найдены"
@@ -59,7 +60,7 @@ def env(tmp_path, monkeypatch):
 
         @contextmanager
         def fake_open_tools(cfg, notify=None):
-            from architect.tools import READ_FILE
+            from architect.core.tools import READ_FILE
             yield ToolSet(READ_FILE, *structurizr_tools(e.mcp))
         monkeypatch.setattr(cli, "open_tools", fake_open_tools)
     e.use = use
@@ -123,7 +124,7 @@ def test_other_commands_get_no_mcp_block(env, capsys, monkeypatch):
 
 def test_on_tool_hook_receives_real_unmasked_values(tmp_path):
     (tmp_path / "a.md").write_text("почта ivan@x.ru", encoding="utf-8")
-    from architect.gateway import Masker
+    from architect.core.gateway import Masker
     seen = []
     read = Reply(None, [ToolCall("c1", Function("read_file", json.dumps({"path": "a.md"})))])
     run_agent("m", [{"role": "user", "content": "q"}], tmp_path, chat=Script(read, Reply("ок")), masker=Masker(),

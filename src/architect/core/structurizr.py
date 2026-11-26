@@ -6,9 +6,9 @@
 """
 from contextlib import contextmanager
 
-from architect.dsl import DslError, flatten
-from architect.mcp_client import McpError, McpSession
-from architect.tools import Tool, ToolError, ToolResult, default_tools
+from architect.core.dsl import DslError, flatten
+from architect.core.mcp_client import McpError, McpSession
+from architect.core.tools import Tool, ToolError, ToolResult, default_tools
 
 # белый список: остальные инструменты сервера (parse, export-*) агенту не нужны
 TOOLS = {

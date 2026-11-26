@@ -3,12 +3,12 @@
 import argparse
 import sys
 
-from architect.agent import run_agent
+from architect.cli.agent import run_agent
 from architect.config import DEFAULT_CONFIG, load_config
-from architect.gateway import MaskingError, build_masker
-from architect.llm import LLMError
-from architect.router import FallbackChat, resolve_chain
-from architect.structurizr import open_tools
+from architect.core.gateway import MaskingError, build_masker
+from architect.cli.llm import LLMError
+from architect.cli.router import FallbackChat, resolve_chain
+from architect.core.structurizr import open_tools
 
 
 def warn(text):

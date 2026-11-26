@@ -6,10 +6,10 @@ import os
 import httpx
 import pytest
 
-from architect.agent import run_agent
-from architect.gateway import Masker, Terms
-from architect.llm import LLMError
-from architect.router import FallbackChat
+from architect.cli.agent import run_agent
+from architect.core.gateway import Masker, Terms
+from architect.cli.llm import LLMError
+from architect.cli.router import FallbackChat
 
 DSL = ('lavamed = softwareSystem "Lavamed" "почта ivan@lavamed.ru, сервер 10.0.0.5, password=Sup3rS3cret"\n'
        '// про Lavamed\n')

@@ -1,7 +1,7 @@
 """Склейка !include (spec 001, задача 6а, ADR 0007)."""
 import pytest
 
-from architect.dsl import MAX_DEPTH, DslError, flatten
+from architect.core.dsl import MAX_DEPTH, DslError, flatten
 
 
 def write(root, name, text):

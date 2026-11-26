@@ -1,7 +1,7 @@
 """Тесты перевода формата для прокси GigaChat (ADR 0004) — без сети."""
 import json
 
-from architect.llm import _as_json, _to_proxy_message
+from architect.cli.llm import _as_json, _to_proxy_message
 
 
 def test_plain_text_result_is_wrapped_in_json():

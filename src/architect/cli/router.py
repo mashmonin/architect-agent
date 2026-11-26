@@ -1,6 +1,6 @@
 """Роутер моделей (ADR 0002): команда -> цепочка моделей, переключение на fallback при ошибке."""
-from architect.llm import LLMError
-from architect.llm import chat as default_chat
+from architect.cli.llm import LLMError
+from architect.cli.llm import chat as default_chat
 
 
 def resolve_chain(cfg, command, override=None):

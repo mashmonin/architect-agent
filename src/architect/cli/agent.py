@@ -7,8 +7,8 @@
 import json
 from pathlib import Path
 
-from architect.llm import chat as default_chat
-from architect.tools import default_tools
+from architect.cli.llm import chat as default_chat
+from architect.core.tools import default_tools
 
 
 def run_agent(model, messages, project, api_base=None, max_steps=10, chat=default_chat, masker=None, tools=None, on_tool=None):

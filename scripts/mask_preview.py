@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 from architect.config import DEFAULT_CONFIG, load_config
-from architect.gateway import MaskingError, build_masker
-from architect.preview import collect_files, format_report, preview_file
+from architect.core.gateway import MaskingError, build_masker
+from architect.core.preview import collect_files, format_report, preview_file
 
 ap = argparse.ArgumentParser()
 ap.add_argument("target", help="файл или папка")

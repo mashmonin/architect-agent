@@ -1,10 +1,10 @@
 """Тесты роутера моделей (задача 5) — без сети."""
 import pytest
 
-from architect.agent import run_agent
+from architect.cli.agent import run_agent
 from architect.config import Config, Route
-from architect.llm import LLMError, Reply
-from architect.router import FallbackChat, resolve_chain
+from architect.cli.llm import LLMError, Reply
+from architect.cli.router import FallbackChat, resolve_chain
 
 CFG = Config(default_model="default", routes={"validate": Route("fast", ["strong", "backup"])})
 

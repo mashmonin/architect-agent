@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from architect.gateway import ALL_CATEGORIES
+from architect.core.gateway import ALL_CATEGORIES
 
 ROOT = Path(__file__).resolve().parents[2]  # корень репозитория
 DEFAULT_CONFIG = ROOT / "architect.yaml"

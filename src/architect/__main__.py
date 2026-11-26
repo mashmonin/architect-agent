@@ -1,5 +1,5 @@
 import sys
 
-from architect.cli import main
+from architect.main import main
 
 sys.exit(main())

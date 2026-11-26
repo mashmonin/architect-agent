@@ -13,9 +13,9 @@ except ModuleNotFoundError:  # Python 3.10
 
 REPO = Path(__file__).resolve().parents[1]
 # сторона LLM: ни ядро, ни MCP-сервер не должны её загружать
-LLM_SIDE = ("litellm", "architect.llm", "architect.agent", "architect.router", "architect.cli")
-CORE_MODULES = ["architect.gateway", "architect.dsl", "architect.tools", "architect.mcp_client",
-                "architect.structurizr", "architect.preview", "architect.config"]
+LLM_SIDE = ("litellm", "architect.cli.llm", "architect.cli.agent", "architect.cli.router", "architect.cli")
+CORE_MODULES = ["architect.core.gateway", "architect.core.dsl", "architect.core.tools", "architect.core.mcp_client",
+                "architect.core.structurizr", "architect.core.preview", "architect.config"]
 
 
 @pytest.mark.parametrize("module", CORE_MODULES)
@@ -47,3 +47,22 @@ def test_base_install_has_what_the_mcp_server_needs():
 
 def test_dev_group_keeps_litellm_so_the_whole_suite_runs():
     assert "litellm" in _names(_project()["dependency-groups"]["dev"])
+
+
+# ---- расположение модулей после переноса в подпакеты (задача A2) ----
+
+def test_repository_root_is_found_from_every_module_that_needs_it():
+    from architect import config
+    from architect.core import gateway
+    assert config.ROOT == REPO and gateway.ROOT == REPO
+    assert gateway.DEFAULT_TERMS == REPO / "masking.local.yaml"
+    assert (config.PROMPTS_DIR / "validate.md").is_file()
+    assert (REPO / "architect.yaml").is_file() and config.DEFAULT_CONFIG == REPO / "architect.yaml"
+
+
+def test_packages_exist_and_old_flat_modules_are_gone():
+    src = REPO / "src" / "architect"
+    for package in ("core", "cli", "mcp_server"):
+        assert (src / package / "__init__.py").is_file()
+    for old in ("gateway", "dsl", "tools", "mcp_client", "structurizr", "preview", "agent", "llm", "router"):
+        assert not (src / f"{old}.py").exists(), f"{old}.py остался на старом месте"

@@ -1,8 +1,8 @@
 """Тесты цикла агента на фейковой LLM — без сети (задача 3)."""
 import json
 
-from architect.agent import run_agent
-from architect.llm import Function, Reply, ToolCall
+from architect.cli.agent import run_agent
+from architect.cli.llm import Function, Reply, ToolCall
 
 
 class FakeLLM:

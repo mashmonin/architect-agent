@@ -1,7 +1,7 @@
 """Проверить связь с моделью. Запуск: uv run python scripts/hello.py
 Модель и адрес берутся из architect.yaml."""
 from architect.config import load_config
-from architect.llm import LLMError, chat
+from architect.cli.llm import LLMError, chat
 
 cfg = load_config()
 try:

@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from architect.agent import run_agent
-from architect.gateway import Masker, MaskingError, Terms, build_masker
-from architect.llm import Function, Reply, ToolCall
+from architect.cli.agent import run_agent
+from architect.core.gateway import Masker, MaskingError, Terms, build_masker
+from architect.cli.llm import Function, Reply, ToolCall
 
 DSL = ('lavamed = softwareSystem "Lavamed" "Контакт ivan@lavamed.ru, сервер 10.0.0.5, password=Sup3rS3cret"\n'
        '// заметка про Lavamed\n')
@@ -174,7 +174,7 @@ def test_broken_dictionary_stops_startup(tmp_path):
 # ---- признак DSL у результата инструмента (регрессия: ошибка с путём на .dsl утекла) ----
 
 def test_tool_result_dsl_flag_only_for_successfully_read_dsl(tmp_path):
-    from architect.tools import run_tool
+    from architect.core.tools import run_tool
     (tmp_path / "a.dsl").write_text("x", encoding="utf-8")
     (tmp_path / "a.md").write_text("x", encoding="utf-8")
     assert run_tool(tmp_path, "read_file", {"path": "a.dsl"}).dsl is True

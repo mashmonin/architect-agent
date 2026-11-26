@@ -15,7 +15,7 @@ agent = [
 ]
 
 [project.scripts]
-architect = "architect.cli:main"
+architect = "architect.main:main"
 
 [build-system]
 requires = ["hatchling"]

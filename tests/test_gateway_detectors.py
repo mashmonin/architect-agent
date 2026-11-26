@@ -1,7 +1,7 @@
 """Тесты детекторов чувствительных данных (spec 002, задача 1)."""
 import pytest
 
-from architect.gateway import ALL_CATEGORIES, find
+from architect.core.gateway import ALL_CATEGORIES, find
 
 
 def found(text, **kw):

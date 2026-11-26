@@ -1,8 +1,8 @@
 """Тесты Masker: замена на заглушки и возврат значений (spec 002, задача 2)."""
 import pytest
 
-from architect import gateway
-from architect.gateway import Masker, MaskingError
+from architect.core import gateway
+from architect.core.gateway import Masker, MaskingError
 
 SAMPLE = ("Связь: ivan@lavamed.ru, сервер 10.20.30.40, password=Sup3rS3cret, "
           "wiki https://wiki.company.ru/p, тел. +7 (495) 123-45-67")

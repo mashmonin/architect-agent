@@ -2,7 +2,7 @@
 import pytest
 
 from architect.config import COMMANDS, load_prompt
-from architect.gateway import find
+from architect.core.gateway import find
 
 
 @pytest.mark.parametrize("command", COMMANDS)

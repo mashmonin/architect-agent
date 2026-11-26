@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from architect.mcp_client import McpError, McpSession
+from architect.core.mcp_client import McpError, McpSession
 
 FAKE = [str(Path(__file__).parent / "fake_mcp_server.py")]
 

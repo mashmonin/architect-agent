@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from architect.dsl import DslError, flatten
+from architect.core.dsl import DslError, flatten
 
 MAX_FILE_CHARS = 100_000  # защита от огромных файлов в контексте модели
 

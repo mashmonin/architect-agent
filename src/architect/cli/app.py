@@ -3,13 +3,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from architect import llm
-from architect.agent import run_agent
+from architect.cli import llm
+from architect.cli.agent import run_agent
 from architect.config import DEFAULT_CONFIG, ConfigError, load_config, load_prompt
-from architect.gateway import MaskingError, build_masker
-from architect.llm import LLMError
-from architect.router import FallbackChat, resolve_chain
-from architect.structurizr import open_tools
+from architect.core.gateway import MaskingError, build_masker
+from architect.cli.llm import LLMError
+from architect.cli.router import FallbackChat, resolve_chain
+from architect.core.structurizr import open_tools
 
 OK_MARKER, ERRORS_MARKER = "ошибок не найдено", "ошибки найдены"  # из формата вывода prompts/validate.md
 RUN_COMMAND_MESSAGE = "Выполни команду."  # validate и analyze берут всё из промпта и проекта

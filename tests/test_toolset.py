@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from architect.agent import run_agent
-from architect.gateway import Masker, Terms
-from architect.llm import Function, Reply, ToolCall
-from architect.tools import READ_FILE, Tool, ToolError, ToolResult, ToolSet, default_tools
+from architect.cli.agent import run_agent
+from architect.core.gateway import Masker, Terms
+from architect.cli.llm import Function, Reply, ToolCall
+from architect.core.tools import READ_FILE, Tool, ToolError, ToolResult, ToolSet, default_tools
 
 
 def spec(name):

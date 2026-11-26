@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from architect import cli, llm
-from architect.llm import Function, LLMError, Reply, ToolCall
+from architect.cli import app as cli
+from architect.cli import llm
+from architect.cli.llm import Function, LLMError, Reply, ToolCall
 
 DSL = 'lavamed = softwareSystem "Lavamed" "Контакт ivan@lavamed.ru"\n'
 

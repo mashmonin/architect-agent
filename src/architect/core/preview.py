@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from architect.gateway import find
+from architect.core.gateway import find
 
 TEXT_SUFFIXES = {".dsl", ".md", ".txt", ".yaml", ".yml", ".json"}
 MAX_FILE_BYTES = 1_000_000

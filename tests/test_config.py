@@ -62,7 +62,7 @@ def test_unknown_prompt_is_error():
 
 from pathlib import Path  # noqa: E402
 
-from architect.gateway import ALL_CATEGORIES, Masker  # noqa: E402
+from architect.core.gateway import ALL_CATEGORIES, Masker  # noqa: E402
 
 
 def masking_cfg(tmp_path, body):

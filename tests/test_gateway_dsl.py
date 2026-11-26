@@ -1,5 +1,5 @@
 """Тесты DSL-режима: названия только в строках и комментариях (spec 002, задача 3а, ADR 0006)."""
-from architect.gateway import _DSL_REGIONS, Masker, Terms
+from architect.core.gateway import _DSL_REGIONS, Masker, Terms
 
 TERMS = Terms(names=["Lavamed", "DoctorAppointment"])
 
