@@ -18,6 +18,28 @@ def resolve_chain(cfg, command, override=None):
     return [cfg.default_model]
 
 
+def call_kwargs(model, settings, environ):
+    """Параметры вызова модели из её настроек (адрес, сертификаты, таймаут, ключ из окружения).
+
+    Общая для FallbackChat и `architect doctor --ping`: проверка идёт с теми же настройками, что и реальный запуск.
+    Если именованной переменной с ключом нет — LLMError с её именем (значение не раскрывается).
+    """
+    kw = {}
+    if settings.api_base:
+        kw["api_base"] = settings.api_base
+    if settings.ca_bundle:
+        kw["ca_bundle"] = settings.ca_bundle
+    if settings.timeout:
+        kw["timeout"] = settings.timeout
+    if settings.api_key_env:
+        value = environ.get(settings.api_key_env)
+        if not value:
+            raise LLMError(f"не задана переменная окружения {settings.api_key_env} с ключом для модели {model}. "
+                           "Задайте её в окружении или в файле .env (образец — .env.example)")
+        kw["api_key"] = value
+    return kw
+
+
 class FallbackChat:
     """chat() с переходом по цепочке моделей. Подставляется в агента вместо llm.chat.
 
@@ -37,21 +59,8 @@ class FallbackChat:
 
     def _call_kwargs(self, model, kwargs):
         kw = dict(kwargs)
-        if self.settings_for is None:
-            return kw
-        settings = self.settings_for(model)
-        if settings.api_base:
-            kw["api_base"] = settings.api_base
-        if settings.ca_bundle:
-            kw["ca_bundle"] = settings.ca_bundle
-        if settings.timeout:
-            kw["timeout"] = settings.timeout
-        if settings.api_key_env:
-            value = self.environ.get(settings.api_key_env)
-            if not value:
-                raise LLMError(f"не задана переменная окружения {settings.api_key_env} с ключом для модели {model}. "
-                               "Задайте её в окружении или в файле .env (образец — .env.example)")
-            kw["api_key"] = value
+        if self.settings_for is not None:
+            kw.update(call_kwargs(model, self.settings_for(model), self.environ))
         return kw
 
     @property

@@ -33,6 +33,12 @@ def build_parser():
         p = sub.add_parser(name, parents=[common], help={"requirements": "превратить потребность в системную аналитику",
                                                          "increment": "предложить изменение модели (файлы не меняются)"}[name])
         p.add_argument("text", help=f"{what}; «-» — читать из stdin")
+    doctor = sub.add_parser("doctor", help="проверить настройку и подключение (данные проекта не отправляются)")
+    doctor.add_argument("--config", default=DEFAULT_CONFIG, help="файл конфигурации (architect.yaml)")
+    doctor.add_argument("--ping", action="store_true",
+                        help="отправить каждой модели короткий тестовый запрос (тратит квоту; данных проекта в нём нет)")
+    doctor.add_argument("--remote", action="store_true",
+                        help="проверить рукопожатие с mcp.structurizr.com (данные проекта не отправляются)")
     return parser
 
 
@@ -88,6 +94,9 @@ def run(args) -> str:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "doctor":
+        from architect.cli.doctor import main as doctor_main
+        return doctor_main(args)
     try:
         print(run(args))
         return 0
