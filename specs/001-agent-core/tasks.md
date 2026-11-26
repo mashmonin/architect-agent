@@ -6,6 +6,6 @@
 - [x] 3. Тест цикла на фейковой LLM
 - [x] 4. `config.py` + `architect.yaml`; перенос промптов в `prompts/`
 - [x] 5. Роутер: правила команда→модель + fallback; флаг `--model`
-- [ ] 6. (**только после spec 002**, маскирование) MCP-клиент Structurizr: инструменты `validate`, `inspect`
+- [ ] 6. (**spec 002 готов**) MCP-клиент Structurizr: инструменты `validate`, `inspect`; MCP — внешний инструмент: аргументы получает только маскированными (plan 002) + тест перехватом
 - [ ] 7. `cli.py`: команды validate / analyze / requirements / increment
 - [ ] 8. Проверка критериев приёмки на двух провайдерах; обновить README и статус в specs/README.md
