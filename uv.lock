@@ -239,11 +239,15 @@ name = "architect-agent"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx" },
     { name = "litellm" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "litellm", specifier = ">=1.111.0" }]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "litellm", specifier = ">=1.111.0" },
+]
 
 [[package]]
 name = "async-timeout"

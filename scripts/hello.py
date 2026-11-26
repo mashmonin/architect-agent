@@ -1,7 +1,7 @@
 """Задача 1: проверить связь с моделью. Запуск: uv run python scripts/hello.py"""
 from architect.llm import chat, LLMError
 
-MODEL = "openai/GigaChat-3-Pro"
+MODEL = "gigachat-proxy/GigaChat-3-Pro"
 API_BASE = "http://localhost:8081/api/v1"  # позже переедет в architect.yaml (задача 4)
 
 try:

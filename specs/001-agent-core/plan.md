@@ -8,7 +8,7 @@ architect-agent/
 ├── prompts/                # промпты команд (из .claude/commands)
 └── src/architect/
     ├── config.py           # чтение architect.yaml
-    ├── llm.py              # chat() поверх LiteLLM + Router (fallback)
+    ├── llm.py              # chat(): LiteLLM + адаптер прокси GigaChat (ADR 0004) + Router (fallback)
     ├── tools.py            # read_file (с песочницей) + MCP-клиент
     ├── agent.py            # цикл: LLM → tool_calls → результаты → LLM
     └── cli.py              # команды architect <cmd>
