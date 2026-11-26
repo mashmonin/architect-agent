@@ -6,6 +6,7 @@ find() возвращает позиции чувствительных фраг
 Это best-effort: шаблоны находят типовые форматы, но не дают гарантии.
 Названия систем и ФИО шаблонами не найти — для них словарь masking.local.yaml (класс Terms).
 """
+import bisect
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,17 +100,43 @@ def _candidates(text):
             yield Match("PHONE", *m.span())
 
 
-def find(text, categories=ALL_CATEGORIES, terms=None):
+# ---- DSL-режим (ADR 0006): слова из словаря только в строках и комментариях ----
+# Порядок важен: строка или комментарий, начавшиеся раньше, «съедают» то, что внутри
+# (например, // внутри строки — не комментарий). Незакрытая кавычка — строка до конца строки.
+_DSL_REGIONS = re.compile(
+    r'"""[\s\S]*?(?:"""|\Z)'            # текстовый блок """..."""
+    r'|"(?:[^"\\\n]|\\.)*"?'              # строка "..." с экранированием
+    r"|//[^\n]*"                          # // комментарий
+    r"|/\*[\s\S]*?(?:\*/|\Z)"               # /* комментарий */
+    r"|^[ \t]*#[^\n]*",                    # # комментарий — только в начале строки (иначе это цвет #1168bd)
+    re.M,
+)
+
+
+def _inside_dsl_regions(text, matches):
+    """Оставить только совпадения, целиком лежащие в строке или комментарии DSL."""
+    regions = [m.span() for m in _DSL_REGIONS.finditer(text)]
+    starts = [r[0] for r in regions]
+    for match in matches:
+        i = bisect.bisect_right(starts, match.start) - 1
+        if i >= 0 and match.end <= regions[i][1]:
+            yield match
+
+
+def find(text, categories=ALL_CATEGORIES, terms=None, dsl=False):
     """Найти чувствительные фрагменты. Возвращает непересекающиеся Match по порядку в тексте.
 
     categories -- какие категории искать (по умолчанию все).
     terms      -- словарь названий и ФИО (Terms); без него NAME и PERSON не находятся.
+    dsl        -- текст на Structurizr DSL: слова из словаря ищутся только в строках и
+                  комментариях, чтобы не ломать идентификаторы кода (шаблонные детекторы — везде).
     При пересечении побеждает тот, что начинается раньше; при равном начале — длиннее, затем по приоритету.
     """
     wanted = {kind for cat in categories for kind in CATEGORIES[cat]}
     candidates = list(_candidates(text))
     if terms is not None:
-        candidates.extend(terms.matches(text))
+        term_matches = terms.matches(text)
+        candidates.extend(_inside_dsl_regions(text, sorted(term_matches, key=lambda m: m.start)) if dsl else term_matches)
     found = [c for c in candidates if c.kind in wanted]
     found.sort(key=lambda m: (m.start, -(m.end - m.start), _PRIORITY[m.kind]))
     result, last_end = [], 0
@@ -217,13 +244,13 @@ class Masker:
         self._by_placeholder = {}  # (вид, номер) -> значение
         self._next = {}            # вид -> следующий номер
 
-    def mask(self, text):
-        """Текст с заглушками вместо чувствительных значений."""
+    def mask(self, text, dsl=False):
+        """Текст с заглушками вместо чувствительных значений. dsl=True — для содержимого Structurizr DSL."""
         if not isinstance(text, str):
             raise MaskingError(f"ожидалась строка, получено {type(text).__name__}")
         try:
             out, pos = [], 0
-            for m in find(text, self.categories, self.terms):
+            for m in find(text, self.categories, self.terms, dsl):
                 out.append(text[pos:m.start])
                 out.append(self._placeholder(m.kind, text[m.start:m.end]))
                 pos = m.end

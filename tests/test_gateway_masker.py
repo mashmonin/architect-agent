@@ -104,7 +104,7 @@ def test_non_string_input_is_rejected():
 
 
 def test_internal_failure_is_fail_closed_and_does_not_leak(monkeypatch):
-    def broken(text, categories, terms=None):
+    def broken(text, categories, terms=None, dsl=False):
         raise ValueError(f"упало на {text}")  # исходная ошибка содержит текст
     monkeypatch.setattr(gateway, "find", broken)
     with pytest.raises(MaskingError) as e:
