@@ -241,6 +241,7 @@ source = { editable = "." }
 dependencies = [
     { name = "httpx" },
     { name = "litellm" },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
@@ -252,6 +253,7 @@ dev = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "litellm", specifier = ">=1.111.0" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
 ]
 
 [package.metadata.requires-dev]

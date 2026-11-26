@@ -1,11 +1,11 @@
-"""Задача 1: проверить связь с моделью. Запуск: uv run python scripts/hello.py"""
-from architect.llm import chat, LLMError
+"""Проверить связь с моделью. Запуск: uv run python scripts/hello.py
+Модель и адрес берутся из architect.yaml."""
+from architect.config import load_config
+from architect.llm import LLMError, chat
 
-MODEL = "gigachat-proxy/GigaChat-3-Pro"
-API_BASE = "http://localhost:8081/api/v1"  # позже переедет в architect.yaml (задача 4)
-
+cfg = load_config()
 try:
-    answer = chat(MODEL, [{"role": "user", "content": "Ответь одним словом: привет"}], api_base=API_BASE)
-    print(f"{MODEL}: {answer.content}")
+    answer = chat(cfg.default_model, [{"role": "user", "content": "Ответь одним словом: привет"}], api_base=cfg.api_base)
+    print(f"{cfg.default_model}: {answer.content}")
 except LLMError as e:
     raise SystemExit(f"Ошибка: {e}")

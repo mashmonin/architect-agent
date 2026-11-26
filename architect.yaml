@@ -1,0 +1,18 @@
+# Конфигурация агента. Секретов здесь нет (ключи — только в переменных окружения / .env).
+
+# Адрес OpenAI-совместимого API / корпоративного прокси (ADR 0003)
+api_base: http://localhost:8081/api/v1
+
+# Модель по умолчанию. Префикс gigachat-proxy/ — адаптер прокси (ADR 0004),
+# остальное — строки LiteLLM (например, ollama/llama3).
+default_model: gigachat-proxy/GigaChat-3-Pro
+
+# Защита от зацикливания агента
+max_steps: 10
+
+# Правила «команда -> модель» и цепочка fallback (используются роутером, задача 5).
+# Команда без правила идёт на default_model.
+routes: {}
+#  validate:
+#    model: gigachat-proxy/GigaChat-3-Lightning
+#    fallback: [gigachat-proxy/GigaChat-3-Pro]
