@@ -30,12 +30,21 @@ class MaskingConfig:
 
 
 @dataclass
+class McpConfig:
+    """Как запускать MCP-сервер Structurizr (ADR 0007). `-y` — чтобы npx не ждал вопроса об установке."""
+    command: str = "npx"
+    args: list = field(default_factory=lambda: ["-y", "mcp-remote", "https://mcp.structurizr.com/mcp"])
+    timeout: int = 60
+
+
+@dataclass
 class Config:
     default_model: str
     api_base: str | None = None
     max_steps: int = 10
     routes: dict = field(default_factory=dict)  # команда -> Route
     masking: MaskingConfig = field(default_factory=MaskingConfig)
+    mcp: McpConfig | None = None  # нет секции — MCP не используется
 
 
 def load_config(path=DEFAULT_CONFIG) -> Config:
@@ -63,6 +72,7 @@ def load_config(path=DEFAULT_CONFIG) -> Config:
         max_steps=int(data.get("max_steps", 10)),
         routes=routes,
         masking=_load_masking(data.get("masking"), path),
+        mcp=_load_mcp(data.get("mcp")),
     )
 
 
@@ -104,3 +114,27 @@ def load_prompt(command: str, prompts_dir=PROMPTS_DIR) -> str:
     if not path.is_file():
         raise ConfigError(f"Промпт не найден: {path}")
     return path.read_text(encoding="utf-8")
+
+
+def _load_mcp(section) -> McpConfig | None:
+    if section is None:
+        return None
+    if not isinstance(section, dict) or set(section) - {"structurizr"}:
+        raise ConfigError("mcp: допустим только ключ structurizr (command, args, timeout)")
+    body = section.get("structurizr") or {}
+    if not isinstance(body, dict) or set(body) - {"command", "args", "timeout"}:
+        raise ConfigError("mcp.structurizr: допустимы только ключи command, args, timeout")
+    result = McpConfig()
+    if "command" in body:
+        if not isinstance(body["command"], str) or not body["command"].strip():
+            raise ConfigError("mcp.structurizr.command должен быть непустой строкой")
+        result.command = body["command"]
+    if "args" in body:
+        if not isinstance(body["args"], list) or not all(isinstance(a, str) for a in body["args"]):
+            raise ConfigError("mcp.structurizr.args должен быть списком строк")
+        result.args = list(body["args"])
+    if "timeout" in body:
+        if not isinstance(body["timeout"], int) or isinstance(body["timeout"], bool) or body["timeout"] <= 0:
+            raise ConfigError("mcp.structurizr.timeout должен быть положительным числом секунд")
+        result.timeout = body["timeout"]
+    return result

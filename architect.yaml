@@ -24,3 +24,11 @@ masking:
   categories: [secrets, personal, infrastructure, names]
   # Словарь названий систем/компаний и ФИО. Файл вне git; пример — masking.local.example.yaml.
   terms_file: masking.local.yaml
+
+# MCP-сервер Structurizr: проверка и разбор DSL (ADR 0007). Содержимое проекта уходит на внешний сервис
+# только после маскирования. Уберите секцию, чтобы не использовать MCP.
+mcp:
+  structurizr:
+    command: npx
+    args: [-y, mcp-remote, "https://mcp.structurizr.com/mcp"]
+    timeout: 60

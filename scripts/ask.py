@@ -1,4 +1,4 @@
-"""Агент с read_file, роутером и маскированием.
+"""Агент с read_file, validate/inspect (MCP), роутером и маскированием.
 Запуск: uv run python scripts/ask.py <проект> "<вопрос>" [--command validate] [--model M] [--config файл]"""
 import argparse
 import sys
@@ -8,6 +8,7 @@ from architect.config import DEFAULT_CONFIG, load_config
 from architect.gateway import MaskingError, build_masker
 from architect.llm import LLMError
 from architect.router import FallbackChat, resolve_chain
+from architect.structurizr import open_tools
 
 
 def warn(text):
@@ -27,8 +28,9 @@ chain = resolve_chain(cfg, args.command, args.model)
 chat = FallbackChat(chain, notify=warn)
 try:
     masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=warn)
-    print(run_agent(chain[0], [{"role": "user", "content": args.question}], args.project,
-                    api_base=cfg.api_base, max_steps=cfg.max_steps, chat=chat, masker=masker))
+    with open_tools(cfg.mcp, notify=warn) as tools:
+        print(run_agent(chain[0], [{"role": "user", "content": args.question}], args.project,
+                        api_base=cfg.api_base, max_steps=cfg.max_steps, chat=chat, masker=masker, tools=tools))
 except (LLMError, MaskingError) as e:
     raise SystemExit(f"Ошибка: {e}")
 print(f"[модель: {chat.current}]", file=sys.stderr)
