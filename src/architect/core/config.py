@@ -10,14 +10,23 @@ import yaml
 
 from architect.core.gateway import ALL_CATEGORIES
 
-ROOT = Path(__file__).resolve().parents[3]  # корень репозитория
-DEFAULT_CONFIG = ROOT / "architect.yaml"
+PACKAGE_DIR = Path(__file__).resolve().parents[1]  # папка пакета architect: данные лежат рядом с кодом (ADR 0015)
+DEFAULT_CONFIG = PACKAGE_DIR / "defaults" / "architect.yaml"  # встроенный конфиг: единственный источник правды
 
 
 def default_config_path() -> Path:
-    """Конфиг по умолчанию: переменная ARCHITECT_CONFIG, иначе architect.yaml репозитория (ADR 0014)."""
+    """Конфиг по умолчанию: ARCHITECT_CONFIG → ./architect.yaml в текущей папке → встроенный (ADR 0014, 0015)."""
     explicit = os.environ.get("ARCHITECT_CONFIG")
-    return Path(explicit).expanduser() if explicit else DEFAULT_CONFIG
+    if explicit:
+        return Path(explicit).expanduser()
+    local = Path.cwd() / "architect.yaml"
+    return local if local.is_file() else DEFAULT_CONFIG
+
+
+def config_base_dir(path) -> Path:
+    """От какой папки считаются относительные пути конфига: от его собственной; у встроенного — от текущей."""
+    path = Path(path)
+    return Path.cwd() if path.resolve() == DEFAULT_CONFIG.resolve() else path.parent
 
 
 class ConfigError(Exception):
@@ -28,7 +37,7 @@ class ConfigError(Exception):
 class MaskingConfig:
     """Настройки маскирования (spec 002). По умолчанию маскируем всё."""
     categories: frozenset = ALL_CATEGORIES
-    terms_file: Path = ROOT / "masking.local.yaml"
+    terms_file: Path = field(default_factory=lambda: Path.cwd() / "masking.local.yaml")
 
 
 @dataclass
@@ -59,11 +68,15 @@ def read_config_file(path) -> dict:
     return data
 
 
-def load_core_config(path=DEFAULT_CONFIG) -> CoreConfig:
-    """Только общие секции; остальные ключи (default_model, routes, ...) игнорируются."""
-    path = Path(path)
+def load_core_config(path=None, base_dir=None) -> CoreConfig:
+    """Только общие секции; остальные ключи (default_model, routes, ...) игнорируются.
+
+    base_dir — от какой папки считать относительные пути; по умолчанию см. config_base_dir.
+    """
+    path = Path(path) if path else default_config_path()
     data = read_config_file(path)
-    return CoreConfig(masking=parse_masking(data.get("masking"), path), mcp=parse_mcp(data.get("mcp")))
+    base = Path(base_dir) if base_dir else config_base_dir(path)
+    return CoreConfig(masking=parse_masking(data.get("masking"), base), mcp=parse_mcp(data.get("mcp")))
 
 
 def load_project_config(project: Path, explicit=None) -> CoreConfig:
@@ -72,13 +85,17 @@ def load_project_config(project: Path, explicit=None) -> CoreConfig:
         return load_core_config(explicit)
     for candidate in (project / "architect.yaml", default_config_path()):
         if candidate.is_file():
-            return load_core_config(candidate)
+            # встроенный конфиг не лежит рядом с проектом: словарь ищем в корне проекта, а не в текущей папке
+            return load_core_config(candidate, base_dir=project if candidate.resolve() == DEFAULT_CONFIG.resolve() else None)
     return CoreConfig(masking=MaskingConfig(terms_file=project / "masking.local.yaml"))
 
 
-def parse_masking(section, config_path: Path) -> MaskingConfig:
-    """Секция masking. Ошибки не прощаем: опечатка не должна тихо ослабить защиту."""
-    result = MaskingConfig(terms_file=config_path.parent / "masking.local.yaml")
+def parse_masking(section, base_dir: Path) -> MaskingConfig:
+    """Секция masking. Ошибки не прощаем: опечатка не должна тихо ослабить защиту.
+
+    base_dir — папка, от которой считаются относительные пути (обычно папка конфига).
+    """
+    result = MaskingConfig(terms_file=base_dir / "masking.local.yaml")
     if section is None:
         return result  # секции нет — маскируем всё
     if not isinstance(section, dict):
@@ -102,7 +119,7 @@ def parse_masking(section, config_path: Path) -> MaskingConfig:
     if terms_file is not None:
         if not isinstance(terms_file, str) or not terms_file.strip():
             raise ConfigError("masking.terms_file должен быть путём к файлу")
-        result.terms_file = (config_path.parent / Path(terms_file).expanduser()).resolve()  # абсолютный путь остаётся как есть
+        result.terms_file = (base_dir / Path(terms_file).expanduser()).resolve()  # абсолютный путь остаётся как есть
     return result
 
 

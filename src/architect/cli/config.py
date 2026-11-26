@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from architect.core.config import (ConfigError, McpConfig, MaskingConfig, default_config_path, parse_masking,
-                                   parse_mcp, read_config_file)
+from architect.core.config import (ConfigError, McpConfig, MaskingConfig, config_base_dir, default_config_path,
+                                   parse_masking, parse_mcp, read_config_file)
 from architect.core.prompts import COMMANDS
 
 PROXY_PREFIX = "gigachat-proxy/"  # модели корпоративного прокси (ADR 0004)
@@ -72,15 +72,15 @@ def load_config(path=None) -> Config:
         default_model=data["default_model"],
         max_steps=int(data.get("max_steps", 10)),
         routes=routes,
-        models=_parse_models(data.get("models"), path),
-        masking=parse_masking(data.get("masking"), path),
+        models=_parse_models(data.get("models"), config_base_dir(path)),
+        masking=parse_masking(data.get("masking"), config_base_dir(path)),
         mcp=parse_mcp(data.get("mcp")),
     )
     _check_proxy_models_have_an_address(config)
     return config
 
 
-def _parse_models(section, config_path: Path) -> list:
+def _parse_models(section, base_dir: Path) -> list:
     if section is None:
         return []
     if not isinstance(section, dict):
@@ -94,11 +94,11 @@ def _parse_models(section, config_path: Path) -> list:
         if unknown:
             raise ConfigError(f"{where}: неизвестные ключи {', '.join(sorted(map(str, unknown)))} "
                               f"(допустимо: {', '.join(sorted(_MODEL_KEYS))})")
-        result.append((str(pattern), _parse_model_settings(str(pattern), body, config_path)))
+        result.append((str(pattern), _parse_model_settings(str(pattern), body, base_dir)))
     return result
 
 
-def _parse_model_settings(pattern: str, body: dict, config_path: Path) -> ModelSettings:
+def _parse_model_settings(pattern: str, body: dict, base_dir: Path) -> ModelSettings:
     where = f"models.{pattern}"
     api_base = body.get("api_base")
     if api_base is not None and not (isinstance(api_base, str) and re.match(r"https?://\S+$", api_base)):
@@ -122,7 +122,7 @@ def _parse_model_settings(pattern: str, body: dict, config_path: Path) -> ModelS
             raise ConfigError(f"{where}.ca_bundle поддерживается только для моделей {PROXY_PREFIX}*")
         if not isinstance(ca_bundle, str) or not ca_bundle.strip():
             raise ConfigError(f"{where}.ca_bundle должен быть путём к файлу")
-        resolved = (config_path.parent / Path(ca_bundle).expanduser()).resolve()
+        resolved = (base_dir / Path(ca_bundle).expanduser()).resolve()
         if not resolved.is_file():
             raise ConfigError(f"{where}.ca_bundle: файл не найден: {resolved}")
         ca_bundle = resolved

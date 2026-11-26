@@ -28,7 +28,7 @@
 
 ## Быстрый старт
 
-Нужны [uv](https://docs.astral.sh/uv/) и Python 3.10+. Пакета в PyPI пока нет, работаем из клона:
+Нужны [uv](https://docs.astral.sh/uv/) и Python 3.10+. Пакета в PyPI пока нет, работаем из клона (после публикации будет `pip install architect-agent` для режима хоста и `pip install 'architect-agent[agent]'` для автономного):
 
 ```
 git clone <адрес этого репозитория> architect-agent
@@ -54,7 +54,7 @@ uv run architect requirements "Нужны SMS-напоминания за сут
 uv run architect increment "Добавить сервис уведомлений" --project examples/synthetic-project
 ```
 
-Другая модель или провайдер: правьте `architect.yaml` (или укажите свой файл через `--config` либо переменную `ARCHITECT_CONFIG`). Ключи кладутся в `.env` (образец — `.env.example`) и в конфиг не пишутся. Корпоративный прокси к GigaChat — необязательное расширение: [examples/corporate-proxy.yaml](examples/corporate-proxy.yaml).
+Другая модель или провайдер: `uv run architect init` создаёт в текущей папке `architect.yaml` для правки (находится автоматически; другой файл — через `--config` или переменную `ARCHITECT_CONFIG`). Ключи кладутся в `.env` (образец — `.env.example`) и в конфиг не пишутся. Корпоративный прокси к GigaChat — необязательное расширение: [examples/corporate-proxy.yaml](examples/corporate-proxy.yaml).
 
 **Режим хоста.** Подключите MCP-сервер к Claude Code или Codex по примерам из [examples/host-mode](examples/host-mode). Команды станут слэш-командами `/mcp__architect__validate` и так далее (в Codex их нет: `architect prompt <команда>` печатает текст сценария).
 
@@ -80,11 +80,12 @@ uv run architect increment "Добавить сервис уведомлений
 src/architect/core/        общее ядро: склейка !include, инструменты, клиент Structurizr, маскирование, scan, guard
 src/architect/mcp_server/  режим хоста: `architect mcp`
 src/architect/cli/         автономный режим: агент, роутер моделей, адаптер прокси (нужен extra [agent])
-prompts/                   промпты команд (данные, а не код)
+src/architect/prompts/   промпты команд (данные, а не код; лежат внутри пакета)
+src/architect/defaults/  встроенный конфиг по умолчанию (`architect init` кладёт его копию в текущую папку)
 specs/                     спецификации и журнал решений (ADR): проект ведётся по spec-driven development
 ```
 
-Любое решение сначала записывается в `specs/` (спека, план, задачи, ADR), потом пишется код. Тесты: `uv run pytest` (сеть и LLM для них не нужны).
+Любое решение сначала записывается в `specs/` (спека, план, задачи, ADR), потом пишется код. Тесты: `uv run pytest` (сеть и LLM для них не нужны). Проверка настоящей установки (сборка wheel, чистое окружение, запуск из чужой папки): `ARCHITECT_PACKAGING_TESTS=1 uv run pytest tests/test_package_data.py`.
 
 ## Лицензия
 

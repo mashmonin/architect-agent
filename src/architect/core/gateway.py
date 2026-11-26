@@ -13,8 +13,6 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[3]  # корень репозитория
-DEFAULT_TERMS = ROOT / "masking.local.yaml"  # словарь лежит вне git
 
 # категории из architect.yaml -> какие виды данных в них входят
 CATEGORIES = {
@@ -234,13 +232,13 @@ class Terms:
         return f"Terms(names={self._count['NAME']}, people={self._count['PERSON']})"
 
 
-def load_terms(path=DEFAULT_TERMS):
+def load_terms(path=None):
     """Прочитать словарь из masking.local.yaml. Нет файла — пустой словарь.
 
     Ошибки в файле останавливают работу (fail-closed): опечатка в ключе не должна
     тихо оставлять данные без защиты. В сообщениях нет самих слов из словаря.
     """
-    path = Path(path)
+    path = Path(path) if path else Path.cwd() / "masking.local.yaml"  # словарь лежит вне git
     if not path.is_file():
         return Terms()
     try:

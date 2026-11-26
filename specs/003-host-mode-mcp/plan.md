@@ -6,11 +6,9 @@ architect-agent/
 ├── LICENSE                       # MIT
 ├── README.md                     # два режима, ограничения
 ├── .env.example                  # ключи для автономного режима
-├── architect.yaml                # нейтральные значения по умолчанию
 ├── examples/
 │   ├── synthetic-project/        # вымышленный проект для демо и тестов
 │   └── corporate-proxy.yaml      # пример подключения корпоративный прокси (необязательно)
-├── prompts/                      # промпты команд (данные)
 └── src/architect/
     ├── core/                     # общее ядро, без LLM-зависимостей
     │   ├── gateway.py            # детекторы, Masker, словарь
@@ -21,6 +19,8 @@ architect-agent/
     │   ├── scan.py               # сторож: поиск чувствительных данных (на базе preview)
     │   ├── config.py             # masking, mcp.structurizr (без обязательного default_model)
     │   └── prompts.py            # промпты команд (общие для CLI и MCP-промптов хоста)
+    ├── prompts/                  # промпты команд (данные пакета, ADR 0015)
+    ├── defaults/architect.yaml   # встроенный нейтральный конфиг (его копию создаёт `architect init`)
     ├── mcp_server/               # режим хоста: `architect mcp`
     │   └── server.py
     └── cli/                      # автономный режим (нужен extra [agent])

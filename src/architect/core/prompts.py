@@ -1,9 +1,9 @@
 """Промпты команд — данные (конституция п.2); общие для автономного режима и MCP-промптов хоста."""
 from pathlib import Path
 
-from architect.core.config import ROOT, ConfigError
+from architect.core.config import PACKAGE_DIR, ConfigError
 
-PROMPTS_DIR = ROOT / "prompts"
+PROMPTS_DIR = PACKAGE_DIR / "prompts"  # данные пакета (ADR 0015)
 COMMANDS = ("validate", "analyze", "requirements", "increment")
 
 

@@ -68,7 +68,7 @@ def test_every_command_shown_in_the_readme_really_exists(command):
 
 
 def test_the_readme_documents_every_user_facing_command():
-    for command in ("validate", "analyze", "requirements", "increment", "doctor", "scan", "mcp", "guard", "prompt"):
+    for command in ("validate", "analyze", "requirements", "increment", "doctor", "scan", "mcp", "guard", "prompt", "init"):
         assert command in README, command
 
 

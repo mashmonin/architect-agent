@@ -16,7 +16,7 @@ from architect.cli import llm
 from architect.cli.config import PROXY_PREFIX, load_config
 from architect.cli.env import load_env
 from architect.cli.router import call_kwargs
-from architect.core.config import ConfigError
+from architect.core.config import ConfigError, config_base_dir
 from architect.core.gateway import MaskingError, build_masker
 from architect.core.mcp_client import McpSession
 from architect.core.prompts import COMMANDS, load_prompt
@@ -206,7 +206,7 @@ def format_checks(checks) -> str:
 
 def main(args) -> int:
     config_path = Path(args.config)
-    env_files = [Path.cwd() / ".env", config_path.parent / ".env"]
+    env_files = [Path.cwd() / ".env", config_base_dir(config_path) / ".env"]
     env_loaded = load_env(env_files)
     try:
         cfg = load_config(config_path)

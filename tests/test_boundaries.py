@@ -52,12 +52,12 @@ def test_dev_group_keeps_litellm_so_the_whole_suite_runs():
 
 # ---- расположение модулей после переноса в подпакеты (задача A2) ----
 
-def test_repository_root_is_found_from_every_module_that_needs_it():
-    from architect.core import config, gateway, prompts
-    assert config.ROOT == REPO and gateway.ROOT == REPO
-    assert gateway.DEFAULT_TERMS == REPO / "masking.local.yaml"
-    assert (prompts.PROMPTS_DIR / "validate.md").is_file()
-    assert (REPO / "architect.yaml").is_file() and config.DEFAULT_CONFIG == REPO / "architect.yaml"
+def test_data_files_are_found_from_the_package_not_from_the_repository():
+    # данные пакета лежат рядом с кодом и попадают в wheel (ADR 0015); подробные проверки — в test_package_data.py
+    from architect.core import config, prompts
+    package = REPO / "src" / "architect"
+    assert prompts.PROMPTS_DIR == package / "prompts" and (prompts.PROMPTS_DIR / "validate.md").is_file()
+    assert config.DEFAULT_CONFIG == package / "defaults" / "architect.yaml" and config.DEFAULT_CONFIG.is_file()
 
 
 def test_packages_exist_and_old_flat_modules_are_gone():

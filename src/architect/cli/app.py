@@ -7,7 +7,7 @@ from architect.cli import llm
 from architect.cli.agent import run_agent
 from architect.cli.config import load_config
 from architect.cli.env import load_env
-from architect.core.config import ConfigError, default_config_path
+from architect.core.config import ConfigError, config_base_dir, default_config_path
 from architect.core.prompts import load_prompt
 from architect.core.gateway import MaskingError, build_masker
 from architect.cli.llm import LLMError
@@ -75,7 +75,7 @@ def run(args) -> str:
     if not project.is_dir():
         raise ConfigError(f"Проект не найден: {project}")
     cfg = load_config(args.config)
-    load_env([Path.cwd() / ".env", Path(args.config).parent / ".env"])  # ключи провайдеров; значения нигде не печатаются
+    load_env([Path.cwd() / ".env", config_base_dir(args.config) / ".env"])  # ключи провайдеров; значения нигде не печатаются
     chain = resolve_chain(cfg, args.command, args.model)
     messages = [{"role": "system", "content": load_prompt(args.command)},
                 {"role": "user", "content": _user_message(args)}]
