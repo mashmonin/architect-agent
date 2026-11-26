@@ -16,6 +16,7 @@ class ToolError(Exception):
 class ToolResult:
     text: str
     dsl: bool = False  # True только для содержимого .dsl-файла: так маскирование понимает, где код (ADR 0006)
+    error: bool = False  # результат — сообщение об ошибке (MCP-сервер помечает его как ошибку инструмента)
 
 
 @dataclass
@@ -42,6 +43,13 @@ class ToolSet:
             raise ValueError(f"Инструмент {tool.name!r} уже есть в наборе")
         self._tools[tool.name] = tool
 
+    def get(self, name):
+        return self._tools.get(name)
+
+    @property
+    def names(self):
+        return list(self._tools)
+
     @property
     def specs(self):
         return [t.spec for t in self._tools.values()]
@@ -56,7 +64,7 @@ class ToolSet:
                 raise ToolError(f"инструмент {name!r} отправляет данные наружу, а маскирование не настроено — отказ")
             return tool.run(Path(project), args, masker)
         except ToolError as e:
-            return ToolResult(f"Ошибка: {e}")  # текст ошибки — не DSL, даже если путь заканчивается на .dsl
+            return ToolResult(f"Ошибка: {e}", error=True)  # текст ошибки — не DSL, даже если путь заканчивается на .dsl
 
 
 # ---- read_file ----

@@ -111,3 +111,19 @@ def test_agent_unmasks_path_for_external_tool_and_masks_its_result(tmp_path):
               tools=ToolSet(rec.tool))
     assert rec.calls[0][1] == {"path": "Lavamed/a.dsl"}              # инструмент получил настоящий путь
     assert script.calls[1][0][-1]["content"] == "ошибка в <NAME_1>/a.dsl"  # а модель увидела маскированный ответ
+
+
+# ---- флаг ошибки и доступ по имени (нужны MCP-серверу, spec 003 B2) ----
+
+def test_error_results_are_flagged_and_successes_are_not(tmp_path):
+    ok = ToolSet(Recorder(external=False).tool).run(tmp_path, "ext", {}, None)
+    unknown = ToolSet().run(tmp_path, "nope", {})
+    assert ok.error is False and unknown.error is True
+    refused = ToolSet(Recorder(external=True).tool).run(tmp_path, "ext", {}, masker=None)
+    assert refused.error is True
+
+
+def test_get_and_names(tmp_path):
+    rec = Recorder("a", external=False)
+    tools = ToolSet(READ_FILE, rec.tool)
+    assert tools.names == ["read_file", "a"] and tools.get("a") is rec.tool and tools.get("нет") is None

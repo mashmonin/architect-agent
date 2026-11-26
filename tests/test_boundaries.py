@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[1]
 LLM_SIDE = ("litellm", "architect.cli.llm", "architect.cli.agent", "architect.cli.router", "architect.cli")
 CORE_MODULES = ["architect.core.gateway", "architect.core.dsl", "architect.core.tools", "architect.core.mcp_client",
                 "architect.core.structurizr", "architect.core.preview", "architect.core.config", "architect.core.prompts",
-                "architect.mcp_server"]
+                "architect.core.scan", "architect.mcp_server", "architect.mcp_server.server"]
 
 
 @pytest.mark.parametrize("module", CORE_MODULES)

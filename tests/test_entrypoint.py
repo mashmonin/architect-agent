@@ -34,6 +34,8 @@ def test_unknown_command_is_usage_error_code_2():
 
 def test_mcp_subcommand_is_routed_without_loading_litellm():
     # серверная часть появится в задаче B2; сейчас важно лишь, что маршрут не требует litellm
-    done = run(BLOCK_LITELLM + "from architect.main import main; main(['mcp']); "
-               "assert 'architect.cli.llm' not in sys.modules")
+    done = run(BLOCK_LITELLM + "from architect.main import main; sys.argv = ['architect']; "
+               "import contextlib, io\n"
+               "try:\n    main(['mcp', '--help'])\nexcept SystemExit as e:\n    assert e.code == 0\n"
+               "assert 'architect.cli.llm' not in sys.modules and 'architect.mcp_server.server' in sys.modules")
     assert "Traceback" not in done.stderr and done.returncode == 0, done.stderr[-300:]

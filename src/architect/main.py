@@ -27,6 +27,6 @@ def main(argv=None) -> int:
 
 
 def _run_mcp(argv) -> int:
-    """Режим хоста. Сервер появится в задаче B2 (spec 003)."""
-    print("Режим хоста (architect mcp) ещё не реализован: см. specs/003-host-mode-mcp.", file=sys.stderr)
-    return 0
+    """Режим хоста: MCP-сервер (stdio). LiteLLM ему не нужен."""
+    from architect.mcp_server.server import main as mcp_main
+    return mcp_main(argv)

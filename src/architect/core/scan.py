@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from architect.core.config import DEFAULT_CONFIG, ConfigError, CoreConfig, load_core_config
-from architect.core.gateway import ALL_CATEGORIES, MaskingError, build_masker, find
+from architect.core.gateway import ALL_CATEGORIES, Masker, MaskingError, build_masker, find
+from architect.core.tools import Tool, ToolError, ToolResult
 from architect.core.preview import collect_files
 
 EXIT_CLEAN, EXIT_FOUND, EXIT_ERROR = 0, 1, 2
@@ -100,6 +101,32 @@ def format_report(report: ScanReport, strict=False) -> str:
         lines += ["", "Не проверялись:"] + [f"  - {note}" for note in report.not_checked]
     lines += ["", "Это best-effort, не гарантия: значения вне шаблонов и словаря не находятся."]
     return "\n".join(lines)
+
+
+def _run_scan_tool(project, args, masker):
+    try:
+        report = scan_target(args.get("path") or ".", masker or Masker(), root=project)
+    except ScanError as e:
+        raise ToolError(str(e)) from None
+    return ToolResult(format_report(report))
+
+
+SCAN = Tool(
+    spec={
+        "type": "function",
+        "function": {
+            "name": "scan",
+            "description": "Найти чувствительные данные (секреты, email, телефоны, IP, URL, названия и ФИО из словаря) "
+                           "в файлах проекта. Возвращает только файл, строку и вид находки, сами значения не показывает. "
+                           "Используй перед чтением файлов проекта, чтобы не подключать секреты к агенту.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "файл или папка внутри проекта; по умолчанию весь проект"}},
+            },
+        },
+    },
+    run=_run_scan_tool,
+)
 
 
 def main(argv=None) -> int:
