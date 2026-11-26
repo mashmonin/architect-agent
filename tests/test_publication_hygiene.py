@@ -30,7 +30,8 @@ def test_no_real_project_names_or_corporate_addresses_in_the_repository():
 
 
 def test_file_names_do_not_contain_them_either():
-    names = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.lower()
+    names = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=REPO,
+                           capture_output=True, text=True, check=True).stdout.lower()   # и ещё не добавленные файлы тоже
     assert not [w for w in FORBIDDEN if w in names]
 
 
