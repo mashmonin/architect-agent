@@ -8,23 +8,25 @@ import json
 from pathlib import Path
 
 from architect.llm import chat as default_chat
-from architect.tools import TOOL_SPECS, run_tool
+from architect.tools import default_tools
 
 
-def run_agent(model, messages, project, api_base=None, max_steps=10, chat=default_chat, masker=None):
+def run_agent(model, messages, project, api_base=None, max_steps=10, chat=default_chat, masker=None, tools=None):
     """Гоняем цикл, пока модель просит инструменты. Возвращаем финальный текст.
 
     chat подставляется параметром, чтобы в тестах использовать фейковую LLM.
-    masker -- Masker; без него маскирования нет (CLI всегда его передаёт).
+    masker -- Masker; без него маскирования нет (CLI всегда его передаёт), а внешние инструменты не работают.
+    tools  -- ToolSet; по умолчанию только read_file.
     Ошибка маскирования (MaskingError) останавливает агента: ничего не отправляется.
     """
+    tools = tools or default_tools()
     if masker is not None:
         messages = [{**m, "content": masker.mask(m["content"])} for m in messages]
     else:
         messages = list(messages)
 
     for _ in range(max_steps):
-        reply = chat(model, messages, api_base=api_base, tools=TOOL_SPECS)
+        reply = chat(model, messages, api_base=api_base, tools=tools.specs)
         if not reply.tool_calls:  # модель ответила — выходим
             return _restore(masker, reply.content)
         messages.append({  # запрос инструментов сохраняем в историю обычным словарём
@@ -39,7 +41,7 @@ def run_agent(model, messages, project, api_base=None, max_steps=10, chat=defaul
             except json.JSONDecodeError:
                 args = {}
             args = _restore(masker, args)  # локальный инструмент работает с настоящими значениями
-            result = run_tool(Path(project), call.function.name, args)
+            result = tools.run(Path(project), call.function.name, args, masker)
             text = result.text
             if masker is not None:  # результат (и текст ошибки) — только маскированным
                 text = masker.mask(text, dsl=result.dsl)

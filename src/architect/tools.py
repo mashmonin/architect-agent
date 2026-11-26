@@ -1,24 +1,9 @@
-"""Инструменты агента. Сейчас один: read_file с песочницей."""
+"""Инструменты агента: реестр (ToolSet) и встроенный read_file с песочницей."""
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 MAX_FILE_CHARS = 100_000  # защита от огромных файлов в контексте модели
-
-# Описание инструмента для модели (формат OpenAI tools)
-TOOL_SPECS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "read_file",
-            "description": "Прочитать текстовый файл проекта. Путь — относительно корня проекта.",
-            "parameters": {
-                "type": "object",
-                "properties": {"path": {"type": "string", "description": "например, structurizr/workspace.dsl"}},
-                "required": ["path"],
-            },
-        },
-    }
-]
 
 
 class ToolError(Exception):
@@ -30,6 +15,49 @@ class ToolResult:
     text: str
     dsl: bool = False  # True только для содержимого .dsl-файла: так маскирование понимает, где код (ADR 0006)
 
+
+@dataclass
+class Tool:
+    spec: dict          # описание для модели (формат OpenAI tools)
+    run: Callable       # run(project: Path, args: dict, masker) -> ToolResult; ошибки — ToolError
+    external: bool = False  # отправляет данные наружу (MCP): без маскера не выполняется (ADR 0007)
+
+    @property
+    def name(self):
+        return self.spec["function"]["name"]
+
+
+class ToolSet:
+    """Набор инструментов, доступных агенту."""
+
+    def __init__(self, *tools):
+        self._tools = {}
+        for tool in tools:
+            self.add(tool)
+
+    def add(self, tool: Tool):
+        if tool.name in self._tools:
+            raise ValueError(f"Инструмент {tool.name!r} уже есть в наборе")
+        self._tools[tool.name] = tool
+
+    @property
+    def specs(self):
+        return [t.spec for t in self._tools.values()]
+
+    def run(self, project, name, args, masker=None) -> ToolResult:
+        """Выполнить инструмент по имени. Ошибки возвращаем текстом — модель сможет исправиться."""
+        tool = self._tools.get(name)
+        try:
+            if tool is None:
+                raise ToolError(f"неизвестный инструмент {name!r}")
+            if tool.external and masker is None:  # fail-closed: наружу только через маскирование
+                raise ToolError(f"инструмент {name!r} отправляет данные наружу, а маскирование не настроено — отказ")
+            return tool.run(Path(project), args, masker)
+        except ToolError as e:
+            return ToolResult(f"Ошибка: {e}")  # текст ошибки — не DSL, даже если путь заканчивается на .dsl
+
+
+# ---- read_file ----
 
 def read_file(project: Path, path: str) -> str:
     """Прочитать файл, только если он внутри директории проекта (--project)."""
@@ -45,12 +73,32 @@ def read_file(project: Path, path: str) -> str:
     return text
 
 
-def run_tool(project: Path, name: str, args: dict) -> ToolResult:
-    """Выполнить инструмент по имени. Ошибки возвращаем текстом — модель сможет исправиться."""
-    try:
-        if name == "read_file":
-            path = args.get("path", "")
-            return ToolResult(read_file(project, path), dsl=path.lower().endswith(".dsl"))
-        raise ToolError(f"неизвестный инструмент {name!r}")
-    except ToolError as e:
-        return ToolResult(f"Ошибка: {e}")  # текст ошибки — не DSL, даже если путь заканчивается на .dsl
+def _run_read_file(project, args, masker):
+    path = args.get("path", "")
+    return ToolResult(read_file(project, path), dsl=path.lower().endswith(".dsl"))
+
+
+READ_FILE = Tool(
+    spec={
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Прочитать текстовый файл проекта. Путь — относительно корня проекта.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "например, structurizr/workspace.dsl"}},
+                "required": ["path"],
+            },
+        },
+    },
+    run=_run_read_file,
+)
+
+
+def default_tools() -> ToolSet:
+    return ToolSet(READ_FILE)
+
+
+def run_tool(project, name, args, masker=None) -> ToolResult:
+    """Выполнить инструмент из набора по умолчанию (read_file)."""
+    return default_tools().run(project, name, args, masker)
