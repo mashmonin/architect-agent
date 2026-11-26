@@ -104,12 +104,12 @@ def test_agent_does_not_run_external_tool_when_masker_is_missing(tmp_path):
 
 
 def test_agent_unmasks_path_for_external_tool_and_masks_its_result(tmp_path):
-    rec = Recorder("validate", text="ошибка в Lavamed/a.dsl")  # ответ внешнего сервиса
-    masker = Masker(terms=Terms(names=["Lavamed"]))
+    rec = Recorder("validate", text="ошибка в Zorblax/a.dsl")  # ответ внешнего сервиса
+    masker = Masker(terms=Terms(names=["Zorblax"]))
     script = Script(call("validate", path="<NAME_1>/a.dsl"), Reply("ок"))
-    run_agent("m", [{"role": "user", "content": "папка Lavamed"}], tmp_path, chat=script, masker=masker,
+    run_agent("m", [{"role": "user", "content": "папка Zorblax"}], tmp_path, chat=script, masker=masker,
               tools=ToolSet(rec.tool))
-    assert rec.calls[0][1] == {"path": "Lavamed/a.dsl"}              # инструмент получил настоящий путь
+    assert rec.calls[0][1] == {"path": "Zorblax/a.dsl"}              # инструмент получил настоящий путь
     assert script.calls[1][0][-1]["content"] == "ошибка в <NAME_1>/a.dsl"  # а модель увидела маскированный ответ
 
 

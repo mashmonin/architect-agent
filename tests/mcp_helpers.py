@@ -10,9 +10,9 @@ from architect.core.mcp_client import McpSession
 
 HERE = Path(__file__).parent
 FAKE_REMOTE = str(HERE / "fake_structurizr_server.py")
-REAL = ["Lavamed", "ivan@lavamed.ru", "10.0.0.5", "Sup3rS3cret"]
-WORKSPACE = 'workspace "Lavamed" "Клиника" {\n    model {\n        !include "domains/model.dsl"\n    }\n}\n'
-MODEL = ('        lavamed = softwareSystem "Lavamed" "Почта ivan@lavamed.ru, password=Sup3rS3cret"\n'
+REAL = ["Zorblax", "ivan@zorblax.example", "10.0.0.5", "Sup3rS3cret"]
+WORKSPACE = 'workspace "Zorblax" "Клиника" {\n    model {\n        !include "domains/model.dsl"\n    }\n}\n'
+MODEL = ('        zorblax = softwareSystem "Zorblax" "Почта ivan@zorblax.example, password=Sup3rS3cret"\n'
          '        // сервер 10.0.0.5\n')
 
 
@@ -21,7 +21,7 @@ def make_env(tmp_path):
     (project / "structurizr" / "domains").mkdir(parents=True)
     (project / "structurizr" / "workspace.dsl").write_text(WORKSPACE, encoding="utf-8")
     (project / "structurizr" / "domains" / "model.dsl").write_text(MODEL, encoding="utf-8")
-    (tmp_path / "terms.yaml").write_text("names:\n  - Lavamed\n", encoding="utf-8")
+    (tmp_path / "terms.yaml").write_text("names:\n  - Zorblax\n", encoding="utf-8")
 
     class Env:
         pass

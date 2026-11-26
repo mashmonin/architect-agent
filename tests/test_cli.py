@@ -8,7 +8,7 @@ from architect.cli import app as cli
 from architect.cli import llm
 from architect.cli.llm import Function, LLMError, Reply, ToolCall
 
-DSL = 'lavamed = softwareSystem "Lavamed" "Контакт ivan@lavamed.ru"\n'
+DSL = 'zorblax = softwareSystem "Zorblax" "Контакт ivan@zorblax.example"\n'
 
 
 class FakeChat:
@@ -30,7 +30,7 @@ def env(tmp_path, monkeypatch):
     project = tmp_path / "proj"
     (project / "structurizr").mkdir(parents=True)
     (project / "structurizr" / "workspace.dsl").write_text(DSL, encoding="utf-8")
-    (tmp_path / "terms.yaml").write_text("names:\n  - Lavamed\n", encoding="utf-8")
+    (tmp_path / "terms.yaml").write_text("names:\n  - Zorblax\n", encoding="utf-8")
     config = tmp_path / "architect.yaml"
     config.write_text("default_model: gigachat-proxy/Default\nmodels:\n  \"gigachat-proxy/*\":\n    api_base: http://localhost:8081/api/v1\n"
                       "masking:\n  terms_file: terms.yaml\n"
@@ -149,7 +149,7 @@ def test_missing_config_is_clear_error(env, capsys):
 
 
 def test_broken_dictionary_stops_before_any_request(env, capsys):
-    (env.config.parent / "terms.yaml").write_text("nmaes: [Lavamed]\n", encoding="utf-8")
+    (env.config.parent / "terms.yaml").write_text("nmaes: [Zorblax]\n", encoding="utf-8")
     code, out, err = run(env, capsys, "analyze")
     assert code == 1 and "Ошибка:" in err and env.fake.calls == []
 
@@ -170,8 +170,8 @@ def test_nothing_real_reaches_the_llm_and_answer_is_restored(env, capsys, monkey
     code, out, err = run(env, capsys, "analyze")
     sent = json.dumps(fake.calls, ensure_ascii=False)
     assert code == 0 and "<NAME_1>" in sent and "<EMAIL_1>" in sent      # модель видела заглушки
-    assert "Lavamed" not in sent and "ivan@lavamed.ru" not in sent       # идентификатор кода lavamed — в нижнем регистре
-    assert out.strip() == "Система Lavamed, почта ivan@lavamed.ru"
+    assert "Zorblax" not in sent and "ivan@zorblax.example" not in sent       # идентификатор кода zorblax — в нижнем регистре
+    assert out.strip() == "Система Zorblax, почта ivan@zorblax.example"
 
 
 def test_agent_cannot_read_outside_project(env, capsys, monkeypatch):

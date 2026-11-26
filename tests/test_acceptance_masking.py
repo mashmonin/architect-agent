@@ -11,9 +11,9 @@ from architect.core.gateway import Masker, Terms
 from architect.cli.llm import LLMError
 from architect.cli.router import FallbackChat
 
-DSL = ('lavamed = softwareSystem "Lavamed" "почта ivan@lavamed.ru, сервер 10.0.0.5, password=Sup3rS3cret"\n'
-       '// про Lavamed\n')
-REAL = ["Lavamed", "ivan@lavamed.ru", "10.0.0.5", "Sup3rS3cret"]
+DSL = ('zorblax = softwareSystem "Zorblax" "почта ivan@zorblax.example, сервер 10.0.0.5, password=Sup3rS3cret"\n'
+       '// про Zorblax\n')
+REAL = ["Zorblax", "ivan@zorblax.example", "10.0.0.5", "Sup3rS3cret"]
 API_BASE = "http://proxy.test/api/v1"
 
 
@@ -48,10 +48,10 @@ def project(tmp_path):
 
 
 def masker():
-    return Masker(terms=Terms(names=["Lavamed"]))
+    return Masker(terms=Terms(names=["Zorblax"]))
 
 
-def run_with_proxy(monkeypatch, project, proxy, question="Прочитай model.dsl. Система Lavamed."):
+def run_with_proxy(monkeypatch, project, proxy, question="Прочитай model.dsl. Система Zorblax."):
     monkeypatch.setattr(httpx, "post", proxy)
     return run_agent("gigachat-proxy/GigaChat-3-Pro", [{"role": "user", "content": question}], project,
                      api_base=API_BASE, masker=masker())
@@ -64,7 +64,7 @@ def test_nothing_real_is_sent_to_the_proxy_and_answer_is_restored(monkeypatch, p
     for value in REAL:
         assert value not in proxy.sent(), f"{value!r} ушло в прокси"
     assert "<NAME_1>" in proxy.sent()                      # модель видела заглушки
-    assert answer == "Система Lavamed, почта ivan@lavamed.ru, сервер 10.0.0.5."  # а пользователю вернулись значения
+    assert answer == "Система Zorblax, почта ivan@zorblax.example, сервер 10.0.0.5."  # а пользователю вернулись значения
 
 
 def test_nothing_real_in_logs_stdout_stderr_or_new_files(monkeypatch, project, caplog, capsys):
@@ -93,7 +93,7 @@ def test_error_messages_contain_no_real_values(monkeypatch, project):
     monkeypatch.setattr(httpx, "post", down)
     chat = FallbackChat(["gigachat-proxy/A", "gigachat-proxy/B"], notify=lambda t: None)
     with pytest.raises(LLMError) as e:
-        run_agent("x", [{"role": "user", "content": "Lavamed ivan@lavamed.ru"}], project,
+        run_agent("x", [{"role": "user", "content": "Zorblax ivan@zorblax.example"}], project,
                   api_base=API_BASE, chat=chat, masker=masker())
     for value in REAL:
         assert value not in str(e.value)
@@ -106,7 +106,7 @@ def test_proxy_error_text_is_the_only_thing_shown_and_request_stayed_masked(monk
         return httpx.Response(422, text='{"message": "ошибка валидации запроса"}')
     monkeypatch.setattr(httpx, "post", reject)
     with pytest.raises(LLMError) as e:
-        run_agent("gigachat-proxy/X", [{"role": "user", "content": "Lavamed ivan@lavamed.ru"}], project,
+        run_agent("gigachat-proxy/X", [{"role": "user", "content": "Zorblax ivan@zorblax.example"}], project,
                   api_base=API_BASE, masker=masker())
     assert "422" in str(e.value)
     assert not any(v in " ".join(sent) + str(e.value) for v in REAL)

@@ -8,8 +8,8 @@ import pytest
 from architect.core.gateway import Masker, Terms
 from architect.core.scan import ScanError, format_report, main, scan_target
 
-SECRET, EMAIL, IP, NAME = "Sup3rS3cret", "ivan@lavamed.ru", "10.0.0.5", "Lavamed"
-DSL = (f'lavamed = softwareSystem "{NAME}" "Почта {EMAIL}"\n'
+SECRET, EMAIL, IP, NAME = "Sup3rS3cret", "ivan@zorblax.example", "10.0.0.5", "Zorblax"
+DSL = (f'zorblax = softwareSystem "{NAME}" "Почта {EMAIL}"\n'
        f'// сервер {IP}\n'
        f'// пароль: password={SECRET}\n')
 VALUES = [SECRET, EMAIL, IP, NAME]
@@ -52,7 +52,7 @@ def test_findings_are_sorted_and_secrets_are_flagged(project):
 
 
 def test_dsl_identifier_is_not_a_finding_only_strings_and_comments(project):
-    (project / "model.dsl").write_text('lavamed = softwareSystem "Другое"\n', encoding="utf-8")
+    (project / "model.dsl").write_text('zorblax = softwareSystem "Другое"\n', encoding="utf-8")
     assert not any(f.kind == "NAME" for f in scan_target(project, masker()).findings)
 
 

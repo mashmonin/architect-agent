@@ -4,9 +4,9 @@ import pytest
 from architect.core import gateway
 from architect.core.gateway import Masker, MaskingError
 
-SAMPLE = ("Связь: ivan@lavamed.ru, сервер 10.20.30.40, password=Sup3rS3cret, "
+SAMPLE = ("Связь: ivan@zorblax.example, сервер 10.20.30.40, password=Sup3rS3cret, "
           "wiki https://wiki.company.ru/p, тел. +7 (495) 123-45-67")
-VALUES = ["ivan@lavamed.ru", "10.20.30.40", "Sup3rS3cret", "https://wiki.company.ru/p", "+7 (495) 123-45-67"]
+VALUES = ["ivan@zorblax.example", "10.20.30.40", "Sup3rS3cret", "https://wiki.company.ru/p", "+7 (495) 123-45-67"]
 
 
 def test_values_are_replaced_by_placeholders():
@@ -55,7 +55,7 @@ def test_mask_is_idempotent():
 def test_unmask_works_on_model_answer_not_just_our_text():
     m = Masker()
     m.mask(SAMPLE)
-    assert m.unmask("Пишите на <EMAIL_1>, сервер <IP_1>.") == "Пишите на ivan@lavamed.ru, сервер 10.20.30.40."
+    assert m.unmask("Пишите на <EMAIL_1>, сервер <IP_1>.") == "Пишите на ivan@zorblax.example, сервер 10.20.30.40."
 
 
 @pytest.mark.parametrize("distorted", ["<email_1>", "< EMAIL 1 >", "<EMAIL-1>", "\\<EMAIL_1\\>", "<Email_1>"])

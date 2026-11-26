@@ -9,7 +9,7 @@ architect-agent/
 ├── architect.yaml                # нейтральные значения по умолчанию
 ├── examples/
 │   ├── synthetic-project/        # вымышленный проект для демо и тестов
-│   └── corporate-proxy.yaml      # пример подключения GAB Studio Proxy (необязательно)
+│   └── corporate-proxy.yaml      # пример подключения корпоративный прокси (необязательно)
 ├── prompts/                      # промпты команд (данные)
 └── src/architect/
     ├── core/                     # общее ядро, без LLM-зависимостей

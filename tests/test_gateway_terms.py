@@ -21,23 +21,23 @@ def write(tmp_path, text):
 # ---- поиск по словарю ----
 
 def test_finds_names_and_people():
-    terms = Terms(names=["Lavamed"], people=["Иванов Иван"])
-    assert found("Система Lavamed, автор Иванов Иван", terms) == [("NAME", "Lavamed"), ("PERSON", "Иванов Иван")]
+    terms = Terms(names=["Zorblax"], people=["Иванов Иван"])
+    assert found("Система Zorblax, автор Иванов Иван", terms) == [("NAME", "Zorblax"), ("PERSON", "Иванов Иван")]
 
 
 def test_case_insensitive_keeps_original_text():
-    assert found("LAVAMED и lavamed", Terms(names=["Lavamed"])) == [("NAME", "LAVAMED"), ("NAME", "lavamed")]
+    assert found("ZORBLAX и zorblax", Terms(names=["Zorblax"])) == [("NAME", "ZORBLAX"), ("NAME", "zorblax")]
 
 
 def test_whole_word_only():
-    terms = Terms(names=["Lavamed"])
-    assert found("Lavamedical и MyLavamed", terms) == []
-    assert found("(Lavamed), Lavamed.", terms) == [("NAME", "Lavamed"), ("NAME", "Lavamed")]
+    terms = Terms(names=["Zorblax"])
+    assert found("Zorblaxical и MyZorblax", terms) == []
+    assert found("(Zorblax), Zorblax.", terms) == [("NAME", "Zorblax"), ("NAME", "Zorblax")]
 
 
 def test_longest_match_wins():
-    terms = Terms(names=["Lavamed", "Lavamed Clinic"])
-    assert found("Lavamed Clinic и Lavamed", terms) == [("NAME", "Lavamed Clinic"), ("NAME", "Lavamed")]
+    terms = Terms(names=["Zorblax", "Zorblax Clinic"])
+    assert found("Zorblax Clinic и Zorblax", terms) == [("NAME", "Zorblax Clinic"), ("NAME", "Zorblax")]
 
 
 def test_whitespace_inside_term_is_flexible():
@@ -49,53 +49,53 @@ def test_special_characters_in_term_are_literal():
 
 
 def test_email_containing_name_stays_one_email():
-    assert found("ivan@lavamed.ru", Terms(names=["lavamed"])) == [("EMAIL", "ivan@lavamed.ru")]
+    assert found("ivan@zorblax.example", Terms(names=["zorblax"])) == [("EMAIL", "ivan@zorblax.example")]
 
 
 def test_categories_filter_applies_to_terms():
-    terms = Terms(names=["Lavamed"], people=["Иванов Иван"])
-    text = "Lavamed Иванов Иван"
-    assert found(text, terms, categories={"names"}) == [("NAME", "Lavamed")]
+    terms = Terms(names=["Zorblax"], people=["Иванов Иван"])
+    text = "Zorblax Иванов Иван"
+    assert found(text, terms, categories={"names"}) == [("NAME", "Zorblax")]
     assert found(text, terms, categories={"personal"}) == [("PERSON", "Иванов Иван")]
     assert found(text, terms, categories={"secrets"}) == []
 
 
 def test_no_terms_no_name_matches():
-    assert found("Lavamed", None) == []
-    assert found("Lavamed", Terms()) == []
+    assert found("Zorblax", None) == []
+    assert found("Zorblax", Terms()) == []
 
 
 # ---- Masker со словарём ----
 
 def test_masker_masks_names_and_restores_them():
-    m = Masker(terms=Terms(names=["Lavamed"], people=["Иванов Иван"]))
-    text = "Lavamed: владелец Иванов Иван, снова Lavamed"
+    m = Masker(terms=Terms(names=["Zorblax"], people=["Иванов Иван"]))
+    text = "Zorblax: владелец Иванов Иван, снова Zorblax"
     masked = m.mask(text)
     assert masked == "<NAME_1>: владелец <PERSON_1>, снова <NAME_1>"
     assert m.unmask(masked) == text
 
 
 def test_masker_with_terms_is_idempotent():
-    m = Masker(terms=Terms(names=["Lavamed"]))
-    once = m.mask("Lavamed и 10.0.0.1")
+    m = Masker(terms=Terms(names=["Zorblax"]))
+    once = m.mask("Zorblax и 10.0.0.1")
     assert m.mask(once) == once
 
 
 def test_names_category_can_be_switched_off():
-    m = Masker(categories={"secrets", "personal", "infrastructure"}, terms=Terms(names=["Lavamed"]))
-    assert m.mask("Lavamed") == "Lavamed"
+    m = Masker(categories={"secrets", "personal", "infrastructure"}, terms=Terms(names=["Zorblax"]))
+    assert m.mask("Zorblax") == "Zorblax"
 
 
 def test_terms_repr_has_no_words():
-    assert "Lavamed" not in repr(Terms(names=["Lavamed"], people=["Иванов Иван"]))
-    assert "Lavamed" not in repr(Masker(terms=Terms(names=["Lavamed"])))
+    assert "Zorblax" not in repr(Terms(names=["Zorblax"], people=["Иванов Иван"]))
+    assert "Zorblax" not in repr(Masker(terms=Terms(names=["Zorblax"])))
 
 
 # ---- загрузка файла ----
 
 def test_load_valid_file(tmp_path):
-    terms = load_terms(write(tmp_path, "names:\n  - Lavamed\npeople:\n  - Иванов Иван\n"))
-    assert found("Lavamed Иванов Иван", terms) == [("NAME", "Lavamed"), ("PERSON", "Иванов Иван")]
+    terms = load_terms(write(tmp_path, "names:\n  - Zorblax\npeople:\n  - Иванов Иван\n"))
+    assert found("Zorblax Иванов Иван", terms) == [("NAME", "Zorblax"), ("PERSON", "Иванов Иван")]
 
 
 def test_missing_file_is_empty_dictionary(tmp_path):
@@ -108,7 +108,7 @@ def test_empty_file_is_empty_dictionary(tmp_path):
 
 def test_typo_in_key_is_error_not_silent_no_protection(tmp_path):
     with pytest.raises(MaskingError, match="неизвестных ключей"):
-        load_terms(write(tmp_path, "nmaes:\n  - Lavamed\n"))
+        load_terms(write(tmp_path, "nmaes:\n  - Zorblax\n"))
 
 
 def test_too_short_term_is_error_without_leaking_it(tmp_path):
@@ -117,7 +117,7 @@ def test_too_short_term_is_error_without_leaking_it(tmp_path):
     assert "names[1]" in str(e.value) and "Zq" not in str(e.value)
 
 
-@pytest.mark.parametrize("body", ["names: Lavamed\n", "names:\n  - 123\n", "- просто список\n"])
+@pytest.mark.parametrize("body", ["names: Zorblax\n", "names:\n  - 123\n", "- просто список\n"])
 def test_wrong_structure_is_error(tmp_path, body):
     with pytest.raises(MaskingError):
         load_terms(write(tmp_path, body))

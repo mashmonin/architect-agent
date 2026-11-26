@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from hygiene import FORBIDDEN
+
 from architect.cli import app, llm
 from architect.cli.config import load_config
 from architect.cli.doctor import run_doctor
@@ -23,7 +25,7 @@ def test_default_config_is_valid_and_points_to_a_local_keyless_model():
 
 def test_default_config_has_no_corporate_names_addresses_or_keys():
     text = DEFAULT_CONFIG.read_text(encoding="utf-8").lower()
-    for corporate in ("gigachat", "gab-studio", "sbrf", "8081", "gigachat-proxy"):
+    for corporate in ("gigachat", "8081", "gigachat-proxy", *FORBIDDEN):
         assert corporate not in text, corporate
     assert "api_key:" not in text and "sk-" not in text           # ключей в конфиге нет, только имена переменных
 

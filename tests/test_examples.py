@@ -7,6 +7,7 @@ from architect.core.dsl import flatten
 from architect.core.gateway import Masker, build_masker
 from architect.core.scan import format_report, scan_target
 
+from hygiene import FORBIDDEN
 from mcp_helpers import serve
 
 REPO = Path(__file__).resolve().parents[1]
@@ -85,11 +86,10 @@ def test_generated_files_of_the_manual_check_are_gitignored():
 # ---- примеры вымышленные ----
 
 def test_examples_and_docs_contain_no_real_project_names():
-    forbidden = ("lavamed", "doctor-appointment", "sbrf", "delta.sbrf")
     offenders = []
     for root in (REPO / "examples", REPO / "docs"):
         for path in root.rglob("*"):
             if path.is_file():
                 text = path.read_text(encoding="utf-8", errors="replace").lower()
-                offenders += [f"{path.relative_to(REPO)}: {word}" for word in forbidden if word in text]
+                offenders += [f"{path.relative_to(REPO)}: {word}" for word in FORBIDDEN if word in text]
     assert not offenders, offenders

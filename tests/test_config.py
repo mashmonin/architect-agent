@@ -1,4 +1,6 @@
 """Тесты чтения architect.yaml и промптов (задача 4)."""
+import re
+
 import pytest
 
 from architect.cli.config import load_config
@@ -52,7 +54,7 @@ def test_real_config_is_valid():
 def test_real_prompts_exist_and_are_project_independent(command):
     text = load_prompt(command)
     assert text.strip()
-    assert "doctor-appointment" not in text  # путь считается от --project
+    assert not re.search(r"[\w-]+/structurizr/", text), "в промпте жёстко задан путь проекта"   # путь считается от --project
 
 
 def test_unknown_prompt_is_error():

@@ -7,7 +7,7 @@
 Архитектор / аналитик, работающий с моделью Structurizr DSL целевого проекта.
 
 ## Сценарии
-1. `architect validate --project ~/Documents/doctor-appointment` — агент читает `structurizr/workspace.dsl`, вызывает MCP `validate`, выводит результат по формату из промпта.
+1. `architect validate --project ~/projects/my-service` — агент читает `structurizr/workspace.dsl`, вызывает MCP `validate`, выводит результат по формату из промпта.
 2. `architect analyze ...` — описание текущей архитектуры (сводка + таблица контейнеров).
 3. `architect requirements "текст потребности"` — структурированная системная аналитика.
 4. `architect increment ...` — генерация архитектурного инкремента в DSL.

@@ -16,7 +16,7 @@ from architect.core import guard
 
 REPO = Path(__file__).resolve().parents[1]
 SECRET = "Sup3rS3cret"
-EMAIL = "ivan@lavamed.ru"
+EMAIL = "ivan@zorblax.example"
 
 
 def hook_input(path, cwd, tool="Read"):
@@ -88,7 +88,7 @@ def test_clean_file_is_allowed_silently(project, capsys):
 
 
 def test_only_secrets_block_emails_and_names_do_not(project, capsys):
-    path = make(project, "a.dsl", f'a = softwareSystem "Lavamed" "{EMAIL}, 10.0.0.5"\n')
+    path = make(project, "a.dsl", f'a = softwareSystem "Zorblax" "{EMAIL}, 10.0.0.5"\n')
     assert run_guard(hook_input(path, project), capsys)[0] == 0
 
 

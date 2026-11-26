@@ -3,7 +3,7 @@
 - Статус: принято (2026-11-26); необязательное расширение (ADR 0014)
 
 ## Контекст
-У автора есть локальный прокси `gab-studio-proxy` (Docker, `http://localhost:8081/api/v1`). Он OpenAI-совместим (`POST /chat/completions`, `GET /models`) и сам авторизуется в GigaChat: клиенту ключ не нужен. Проверено: отдаёт модели `GigaChat-2/2-Pro/2-Max/3-Lightning/3-Pro/3-Ultra`. DeepSeek, Qwen и GLM через этот прокси недоступны (`No such model`).
+У автора есть локальный прокси `corporate-proxy` (Docker, `http://localhost:8081/api/v1`). Он OpenAI-совместим (`POST /chat/completions`, `GET /models`) и сам авторизуется в GigaChat: клиенту ключ не нужен. Проверено: отдаёт модели `GigaChat-2/2-Pro/2-Max/3-Lightning/3-Pro/3-Ultra`. DeepSeek, Qwen и GLM через этот прокси недоступны (`No such model`).
 
 ## Решение
 - Модель по умолчанию — `openai/GigaChat-3-Pro` (префикс `openai/` — LiteLLM говорит с прокси по OpenAI-протоколу).
@@ -11,6 +11,6 @@
 - Ключ не требуется; если появится — только через окружение (конституция п.5).
 
 ## Последствия
-- Прокси должен быть запущен (`docker ps` → `gab-studio-proxy`), иначе `llm.chat()` вернёт понятную ошибку.
+- Прокси должен быть запущен (`docker ps` → `corporate-proxy`), иначе `llm.chat()` вернёт понятную ошибку.
 - Поддержка tool calling проверяется в задаче 2.
 - Второй провайдер для критерия «два провайдера» (spec 001) — по-прежнему открыт: DeepSeek/Qwen/GLM, если найдётся другой прокси, иначе другая модель GigaChat или Ollama.

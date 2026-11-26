@@ -10,8 +10,8 @@ from architect.cli.llm import Function, Reply, ToolCall
 from architect.core.structurizr import TOOLS
 from architect.core.tools import MAX_FILE_CHARS, default_tools
 
-WORKSPACE = 'workspace "Lavamed" {\n    model {\n        !include "m.dsl"\n    }\n}\n'
-MODEL = 'lavamed = softwareSystem "Lavamed" "Почта ivan@lavamed.ru"\n'
+WORKSPACE = 'workspace "Zorblax" {\n    model {\n        !include "m.dsl"\n    }\n}\n'
+MODEL = 'zorblax = softwareSystem "Zorblax" "Почта ivan@zorblax.example"\n'
 
 
 @pytest.fixture
@@ -76,10 +76,10 @@ def test_model_reaches_llm_masked_in_dsl_mode(project):
 
     replies = [Reply(None, [ToolCall("c1", Function("read_dsl", json.dumps({"path": "workspace.dsl"})))]), Reply("ок")]
     run_agent("m", [{"role": "user", "content": "Опиши модель"}], project, chat=chat,
-              masker=Masker(terms=Terms(names=["Lavamed"])))
+              masker=Masker(terms=Terms(names=["Zorblax"])))
     sent = seen[-1]
-    assert "Lavamed" not in sent and "ivan@lavamed.ru" not in sent
-    assert "lavamed = softwareSystem" in sent and "<NAME_1>" in sent and "<EMAIL_1>" in sent
+    assert "Zorblax" not in sent and "ivan@zorblax.example" not in sent
+    assert "zorblax = softwareSystem" in sent and "<NAME_1>" in sent and "<EMAIL_1>" in sent
 
 
 def test_inspect_description_is_honest_about_what_it_returns():

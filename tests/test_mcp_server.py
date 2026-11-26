@@ -30,7 +30,7 @@ def test_read_dsl_returns_the_whole_model_with_includes_expanded(env):
     with serve(env) as s:
         result = s.call("read_dsl", PATH)
     assert not result.is_error and "!include" not in result.text
-    assert 'softwareSystem "Lavamed"' in result.text          # хосту — настоящие значения, это его же файлы
+    assert 'softwareSystem "Zorblax"' in result.text          # хосту — настоящие значения, это его же файлы
 
 
 @pytest.mark.parametrize("path, message", [
@@ -55,25 +55,25 @@ def test_remote_receives_only_masked_dsl_and_identifiers_stay(env):
     assert call["tool"] == "validate" and "!include" not in sent
     for value in REAL:
         assert value not in sent, f"{value!r} ушло на удалённый сервис"
-    assert 'lavamed = softwareSystem "<NAME_1>"' in sent       # идентификатор кода цел (ADR 0006)
+    assert 'zorblax = softwareSystem "<NAME_1>"' in sent       # идентификатор кода цел (ADR 0006)
 
 
 def test_answer_is_unmasked_before_it_reaches_the_host(env):
     (env.project / "structurizr" / "domains" / "model.dsl").write_text(
-        MODEL + '        broken = person "Lavamed BROKEN"\n', encoding="utf-8")
+        MODEL + '        broken = person "Zorblax BROKEN"\n', encoding="utf-8")
     with serve(env) as s:
         answer = s.call("validate", PATH).text
-    assert 'person "Lavamed BROKEN"' in answer                  # сервис видел «<NAME_1> BROKEN», хост получил настоящее
+    assert 'person "Zorblax BROKEN"' in answer                  # сервис видел «<NAME_1> BROKEN», хост получил настоящее
     assert "<NAME_1>" not in answer
     assert "model.dsl:3" in answer                              # расшифровка строк на месте
-    assert "Lavamed" not in env.received()[0]["dsl"]
+    assert "Zorblax" not in env.received()[0]["dsl"]
 
 
 def test_inspect_goes_through_the_same_masked_path(env):
     with serve(env) as s:
         assert "ERROR: example finding" in s.call("inspect", PATH).text
     (call,) = env.received()
-    assert call["tool"] == "inspect" and "Lavamed" not in call["dsl"]
+    assert call["tool"] == "inspect" and "Zorblax" not in call["dsl"]
 
 
 def test_placeholders_are_consistent_across_calls_in_one_server_process(env):
@@ -106,7 +106,7 @@ def test_project_config_is_used_when_no_config_flag_is_given(env):
                       encoding="utf-8")
     with serve(env, config=False) as s:
         s.call("validate", PATH)
-    assert "Lavamed" not in env.received()[0]["dsl"]
+    assert "Zorblax" not in env.received()[0]["dsl"]
 
 
 def test_unavailable_remote_is_a_readable_tool_error_and_the_server_survives(env):
@@ -119,7 +119,7 @@ def test_unavailable_remote_is_a_readable_tool_error_and_the_server_survives(env
 
 
 def test_masking_failure_sends_nothing(env):
-    (env.root / "terms.yaml").write_text("nmaes:\n  - Lavamed\n", encoding="utf-8")    # битый словарь
+    (env.root / "terms.yaml").write_text("nmaes:\n  - Zorblax\n", encoding="utf-8")    # битый словарь
     with pytest.raises(Exception):
         with serve(env) as s:                                    # сервер не стартует с неработающей защитой
             s.call("validate", PATH)

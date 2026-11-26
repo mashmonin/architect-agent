@@ -21,7 +21,7 @@ def found(text, **kw):
     ("Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345", [("SECRET", "Bearer abcdefghijklmnopqrstuvwxyz012345")]),
     ("postgresql://app:pa55@db.prod:5432/clinic", [("SECRET", "postgresql://app:pa55@db.prod:5432/clinic")]),
     # персональные данные
-    ("пишите на ivan.petrov@lavamed.ru", [("EMAIL", "ivan.petrov@lavamed.ru")]),
+    ("пишите на ivan.petrov@zorblax.example", [("EMAIL", "ivan.petrov@zorblax.example")]),
     ("тел. +7 (495) 123-45-67", [("PHONE", "+7 (495) 123-45-67")]),
     ("звоните 8 800 555 35 35", [("PHONE", "8 800 555 35 35")]),
     ("+44 20 7946 0958", [("PHONE", "+44 20 7946 0958")]),
@@ -43,7 +43,7 @@ def test_detects(text, expected):
     "дата 2026-11-26 и время 08:59:06",
     "порт 8080 и 8081",
     "число 10.5 и 3.14159",
-    "!include \"domains/doctor-appointment/model.dsl\"",
+    "!include \"domains/clinic-portal/model.dsl\"",
     "файл workspace.dsl",
     "tokenService: Spring",                    # имя не заканчивается ключевым словом
     "авторизация по токену",                   # слово в тексте, значения нет

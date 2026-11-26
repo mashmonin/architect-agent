@@ -12,10 +12,10 @@ from architect.core.mcp_client import McpError, McpResult
 from architect.core.structurizr import TOOLS, open_tools, structurizr_tools
 from architect.core.tools import READ_FILE, ToolSet
 
-WORKSPACE = ('workspace "Lavamed" "Клиника Lavamed" {\n    model {\n        !include "model.dsl"\n    }\n}\n')
-MODEL = ('        lavamed = softwareSystem "Lavamed" "Контакт ivan@lavamed.ru, сервер 10.0.0.5, password=Sup3rS3cret"\n'
-         '        // про Lavamed\n')
-REAL = ["Lavamed", "ivan@lavamed.ru", "10.0.0.5", "Sup3rS3cret"]
+WORKSPACE = ('workspace "Zorblax" "Клиника Zorblax" {\n    model {\n        !include "model.dsl"\n    }\n}\n')
+MODEL = ('        zorblax = softwareSystem "Zorblax" "Контакт ivan@zorblax.example, сервер 10.0.0.5, password=Sup3rS3cret"\n'
+         '        // про Zorblax\n')
+REAL = ["Zorblax", "ivan@zorblax.example", "10.0.0.5", "Sup3rS3cret"]
 
 
 class FakeMcp:
@@ -39,7 +39,7 @@ def project(tmp_path):
 
 
 def masker():
-    return Masker(terms=Terms(names=["Lavamed"]))
+    return Masker(terms=Terms(names=["Zorblax"]))
 
 
 def tools_for(mcp):
@@ -71,7 +71,7 @@ def test_includes_are_flattened_and_payload_is_masked(project):
     assert "model {\n" in sent and "!include" not in sent       # склеено
     for value in REAL:
         assert value not in sent, f"{value!r} ушло на MCP"
-    assert 'lavamed = softwareSystem "<NAME_1>"' in sent         # идентификатор кода цел (ADR 0006)
+    assert 'zorblax = softwareSystem "<NAME_1>"' in sent         # идентификатор кода цел (ADR 0006)
 
 
 def test_inspect_uses_the_same_path(project):
@@ -142,12 +142,12 @@ def test_agent_end_to_end_nothing_real_reaches_llm_or_mcp(project):
     mcp = FakeMcp('The destination element "<NAME_1>" does not exist at line 4')
     call = Reply(None, [ToolCall("c1", Function("validate", json.dumps({"path": "workspace.dsl"})))])
     llm = Script(call, Reply("Ошибка в <NAME_1>"))
-    answer = run_agent("m", [{"role": "user", "content": "Проверь модель Lavamed"}], project,
+    answer = run_agent("m", [{"role": "user", "content": "Проверь модель Zorblax"}], project,
                        chat=llm, masker=masker(), tools=tools_for(mcp))
     outside = "\n".join(llm.seen) + json.dumps(mcp.calls, ensure_ascii=False)
     for value in REAL:
         assert value not in outside, f"{value!r} ушло наружу"
-    assert answer == "Ошибка в Lavamed"                          # пользователю — настоящие значения
+    assert answer == "Ошибка в Zorblax"                          # пользователю — настоящие значения
 
 
 # ---- open_tools ----
