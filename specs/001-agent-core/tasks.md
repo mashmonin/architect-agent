@@ -5,7 +5,7 @@
 - [x] 2. `agent.py`: цикл с одним инструментом `read_file` + песочница + лимит шагов
 - [x] 3. Тест цикла на фейковой LLM
 - [x] 4. `config.py` + `architect.yaml`; перенос промптов в `prompts/`
-- [ ] 5. Роутер: правила команда→модель + fallback; флаг `--model`
+- [x] 5. Роутер: правила команда→модель + fallback; флаг `--model`
 - [ ] 6. MCP-клиент Structurizr: инструменты `validate`, `inspect`
 - [ ] 7. `cli.py`: команды validate / analyze / requirements / increment
 - [ ] 8. Проверка критериев приёмки на двух провайдерах; обновить README и статус в specs/README.md
