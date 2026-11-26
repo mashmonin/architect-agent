@@ -26,12 +26,12 @@ args = ap.parse_args()
 
 cfg = load_config(args.config)
 chain = resolve_chain(cfg, args.command, args.model)
-chat = FallbackChat(chain, notify=warn)
+chat = FallbackChat(chain, notify=warn, settings_for=cfg.settings_for)
 try:
     masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=warn)
     with open_tools(cfg.mcp, notify=warn) as tools:
         print(run_agent(chain[0], [{"role": "user", "content": args.question}], args.project,
-                        api_base=cfg.api_base, max_steps=cfg.max_steps, chat=chat, masker=masker, tools=tools))
+                        max_steps=cfg.max_steps, chat=chat, masker=masker, tools=tools))
 except (LLMError, MaskingError) as e:
     raise SystemExit(f"Ошибка: {e}")
 print(f"[модель: {chat.current}]", file=sys.stderr)

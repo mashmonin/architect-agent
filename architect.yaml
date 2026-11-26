@@ -1,7 +1,16 @@
 # Конфигурация агента. Секретов здесь нет (ключи — только в переменных окружения / .env).
 
-# Адрес OpenAI-совместимого API / корпоративного прокси (ADR 0003)
-api_base: http://localhost:8081/api/v1
+# Настройки на уровне модели (ADR 0013). Ключ — точное имя модели или шаблон; точное имя главнее шаблона.
+# Ключи API сюда НЕ пишутся: для провайдеров на LiteLLM достаточно переменных окружения / .env
+# (образец — .env.example), а при нестандартном имени переменной укажите его в api_key_env.
+models:
+  "gigachat-proxy/*":                      # корпоративный прокси (ADR 0003, 0004); ключ не нужен
+    api_base: http://localhost:8081/api/v1
+    # ca_bundle: certs/corp-ca.pem         # цепочка сертификатов для https-стенда (только для gigachat-proxy/)
+  # "openrouter/*":
+  #   api_key_env: OPENROUTER_API_KEY
+  # "ollama/*":
+  #   api_base: http://localhost:11434
 
 # Модель по умолчанию. Префикс gigachat-proxy/ — адаптер прокси (ADR 0004),
 # остальное — строки LiteLLM (например, ollama/llama3).

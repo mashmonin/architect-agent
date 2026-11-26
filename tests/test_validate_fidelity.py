@@ -46,7 +46,7 @@ def env(tmp_path, monkeypatch):
     (project / "structurizr").mkdir(parents=True)
     (project / "structurizr" / "workspace.dsl").write_text('workspace "W" {\n}\n', encoding="utf-8")
     config = tmp_path / "architect.yaml"
-    config.write_text("default_model: gigachat-proxy/M\n", encoding="utf-8")
+    config.write_text("default_model: gigachat-proxy/M\n" + "models:\n  \"gigachat-proxy/*\":\n    api_base: http://localhost:8081/api/v1\n", encoding="utf-8")
 
     class Env:
         pass

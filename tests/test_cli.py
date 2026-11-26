@@ -32,7 +32,8 @@ def env(tmp_path, monkeypatch):
     (project / "structurizr" / "workspace.dsl").write_text(DSL, encoding="utf-8")
     (tmp_path / "terms.yaml").write_text("names:\n  - Lavamed\n", encoding="utf-8")
     config = tmp_path / "architect.yaml"
-    config.write_text("default_model: gigachat-proxy/Default\nmasking:\n  terms_file: terms.yaml\n"
+    config.write_text("default_model: gigachat-proxy/Default\nmodels:\n  \"gigachat-proxy/*\":\n    api_base: http://localhost:8081/api/v1\n"
+                      "masking:\n  terms_file: terms.yaml\n"
                       "routes:\n  validate:\n    model: gigachat-proxy/Fast\n    fallback: [gigachat-proxy/Backup]\n",
                       encoding="utf-8")
     fake = FakeChat(Reply("готово"))
@@ -196,3 +197,41 @@ def test_without_mcp_section_only_local_tools_are_offered(env, capsys):
 def test_python_dash_m_entry_point_exists():
     import importlib.util
     assert importlib.util.find_spec("architect.__main__") is not None
+
+
+# ---- настройки модели доходят до вызова через CLI (spec 003, C1, ADR 0013) ----
+
+def test_model_settings_from_config_reach_the_call(env, capsys, monkeypatch):
+    seen = []
+
+    def spy(model, messages, **kw):
+        seen.append(kw)
+        return Reply("ок")
+    monkeypatch.setattr(llm, "chat", spy)
+    run(env, capsys, "analyze")
+    assert seen[0]["api_base"] == "http://localhost:8081/api/v1"
+
+
+def test_dotenv_next_to_the_config_supplies_the_key_and_it_is_never_printed(env, capsys, monkeypatch):
+    monkeypatch.setenv("TEST_OR_KEY", "x")
+    monkeypatch.delenv("TEST_OR_KEY")                      # после теста переменная не останется в окружении
+    env.config.write_text('default_model: openrouter/some-model\nmodels:\n  "openrouter/*":\n    api_key_env: TEST_OR_KEY\n',
+                          encoding="utf-8")
+    (env.config.parent / ".env").write_text("TEST_OR_KEY=Sup3rS3cretKeyValue123\n", encoding="utf-8")
+    seen = []
+
+    def spy(model, messages, **kw):
+        seen.append(kw)
+        return Reply("ок")
+    monkeypatch.setattr(llm, "chat", spy)
+    code, out, err = run(env, capsys, "analyze")
+    assert code == 0 and seen[0]["api_key"] == "Sup3rS3cretKeyValue123"
+    assert "Sup3rS3cretKeyValue123" not in out + err
+
+
+def test_missing_key_variable_is_a_one_line_error_naming_it(env, capsys, monkeypatch):
+    monkeypatch.delenv("TEST_MISSING_KEY", raising=False)
+    env.config.write_text('default_model: openrouter/some-model\nmodels:\n  "openrouter/*":\n    api_key_env: TEST_MISSING_KEY\n',
+                          encoding="utf-8")
+    code, out, err = run(env, capsys, "analyze")
+    assert code == 1 and "TEST_MISSING_KEY" in err and "Traceback" not in err and "Ошибка:" in err

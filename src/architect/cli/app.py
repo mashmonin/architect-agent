@@ -6,6 +6,7 @@ from pathlib import Path
 from architect.cli import llm
 from architect.cli.agent import run_agent
 from architect.cli.config import load_config
+from architect.cli.env import load_env
 from architect.core.config import DEFAULT_CONFIG, ConfigError
 from architect.core.prompts import load_prompt
 from architect.core.gateway import MaskingError, build_masker
@@ -68,14 +69,15 @@ def run(args) -> str:
     if not project.is_dir():
         raise ConfigError(f"Проект не найден: {project}")
     cfg = load_config(args.config)
+    load_env([Path.cwd() / ".env", Path(args.config).parent / ".env"])  # ключи провайдеров; значения нигде не печатаются
     chain = resolve_chain(cfg, args.command, args.model)
     messages = [{"role": "system", "content": load_prompt(args.command)},
                 {"role": "user", "content": _user_message(args)}]
     masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=_warn)
-    chat = FallbackChat(chain, notify=_warn, chat=llm.chat)  # llm.chat берём в момент вызова — удобно подменять в тестах
+    chat = FallbackChat(chain, notify=_warn, chat=llm.chat, settings_for=cfg.settings_for)  # llm.chat берём в момент вызова — удобно подменять в тестах
     tool_log = []
     with open_tools(cfg.mcp, notify=_warn) as tools:
-        answer = run_agent(chain[0], messages, project, api_base=cfg.api_base, max_steps=cfg.max_steps,
+        answer = run_agent(chain[0], messages, project, max_steps=cfg.max_steps,
                            chat=chat, masker=masker, tools=tools,
                            on_tool=lambda name, tool_args, result: tool_log.append((name, tool_args, result)))
     if args.command == "validate":

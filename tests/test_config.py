@@ -14,7 +14,7 @@ def write(tmp_path, text):
 
 def test_loads_values_and_defaults(tmp_path):
     cfg = load_config(write(tmp_path, "default_model: m1\n"))
-    assert cfg.default_model == "m1" and cfg.api_base is None
+    assert cfg.default_model == "m1" and cfg.models == [] and cfg.settings_for("m1").api_base is None
     assert cfg.max_steps == 10 and cfg.routes == {}
 
 
@@ -31,7 +31,7 @@ def test_missing_file_gives_clear_error(tmp_path):
 
 def test_missing_default_model_is_error(tmp_path):
     with pytest.raises(ConfigError, match="default_model"):
-        load_config(write(tmp_path, "api_base: x\n"))
+        load_config(write(tmp_path, "max_steps: 5\n"))
 
 
 def test_unknown_command_in_routes_is_error(tmp_path):
