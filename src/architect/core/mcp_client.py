@@ -19,6 +19,14 @@ class McpError(Exception):
 
 
 @dataclass
+class ToolInfo:
+    """Инструмент сервера так, как его видит клиент: имя, описание для модели и JSON-схема аргументов."""
+    name: str
+    description: str
+    input_schema: dict
+
+
+@dataclass
 class McpResult:
     text: str
     is_error: bool
@@ -30,7 +38,7 @@ class McpSession:
     def __init__(self, command, args=(), timeout=60):
         self.command, self.args, self.timeout = command, list(args), timeout
         self._loop = self._thread = self._main_future = self._session = None
-        self._tools, self._error = [], None
+        self._tools, self._error = [], None  # _tools: список ToolInfo
         self._ready = threading.Event()
 
     # ---- жизненный цикл ----
@@ -61,7 +69,8 @@ class McpSession:
                 async with ClientSession(read, write) as session:
                     await session.initialize()
                     self._session = session
-                    self._tools = [t.name for t in (await session.list_tools()).tools]
+                    self._tools = [ToolInfo(t.name, t.description or "", t.input_schema)
+                                   for t in (await session.list_tools()).tools]
                     self._stop = asyncio.Event()
                     self._ready.set()
                     await self._stop.wait()
@@ -95,6 +104,10 @@ class McpSession:
 
     @property
     def tool_names(self):
+        return [t.name for t in self._tools]
+
+    @property
+    def tools(self):
         return list(self._tools)
 
     def call(self, name, arguments, timeout=None) -> McpResult:
