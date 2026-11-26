@@ -16,3 +16,11 @@ routes: {}
 #  validate:
 #    model: gigachat-proxy/GigaChat-3-Lightning
 #    fallback: [gigachat-proxy/GigaChat-3-Pro]
+
+# Маскирование чувствительных данных перед отправкой в LLM и MCP (spec 002).
+masking:
+  # Что маскировать. Уберите категорию, чтобы не маскировать её (например, names, если
+  # заглушки вместо названий ухудшают ответы). Пустой список [] — не маскировать ничего.
+  categories: [secrets, personal, infrastructure, names]
+  # Словарь названий систем/компаний и ФИО. Файл вне git; пример — masking.local.example.yaml.
+  terms_file: masking.local.yaml
