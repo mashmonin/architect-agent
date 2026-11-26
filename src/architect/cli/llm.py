@@ -6,11 +6,17 @@
 import contextlib
 import io
 import json
+import os
 import uuid
 from dataclasses import dataclass, field
 
 import httpx
-import litellm
+
+# LiteLLM по умолчанию подгружает с GitHub таблицу цен моделей. Цены нам не нужны, а скрытый сетевой запрос
+# при старте в закрытой сети только мешает: отключаем, если пользователь не задал значение сам.
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+
+import litellm  # noqa: E402  (импорт после настройки окружения — намеренно)
 
 from architect.cli.config import PROXY_PREFIX  # модели корпоративного прокси (ADR 0004)
 

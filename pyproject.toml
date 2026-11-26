@@ -1,6 +1,17 @@
 [project]
 name = "architect-agent"
 version = "0.1.0"
+description = "Помощник архитектора для моделей Structurizr DSL: проверка, анализ, предложение изменений. MCP-сервер для Claude Code и Codex и отдельный CLI."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["structurizr", "architecture", "mcp", "llm", "c4"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Documentation",
+]
 requires-python = ">=3.10"
 dependencies = [
     "httpx>=0.28.1",
