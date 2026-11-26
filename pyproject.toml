@@ -9,6 +9,9 @@ dependencies = [
     "pyyaml>=6.0.4",
 ]
 
+[project.scripts]
+architect = "architect.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

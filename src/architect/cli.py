@@ -1,0 +1,79 @@
+"""CLI: architect <команда> ... (ADR 0008)."""
+import argparse
+import sys
+from pathlib import Path
+
+from architect import llm
+from architect.agent import run_agent
+from architect.config import DEFAULT_CONFIG, ConfigError, load_config, load_prompt
+from architect.gateway import MaskingError, build_masker
+from architect.llm import LLMError
+from architect.router import FallbackChat, resolve_chain
+from architect.structurizr import open_tools
+
+RUN_COMMAND_MESSAGE = "Выполни команду."  # validate и analyze берут всё из промпта и проекта
+TEXT_COMMANDS = {"requirements": "текст потребности", "increment": "описание архитектурного изменения"}
+
+
+def build_parser():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--project", default=".", help="директория проекта (по умолчанию текущая); вне неё агент не читает")
+    common.add_argument("--model", default=None, help="разовая смена модели (без fallback)")
+    common.add_argument("--config", default=DEFAULT_CONFIG, help="файл конфигурации (architect.yaml)")
+
+    parser = argparse.ArgumentParser(prog="architect", description="Агент архитектора: Structurizr DSL + любая LLM")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="команда")
+    sub.add_parser("validate", parents=[common], help="проверить модель через MCP Structurizr")
+    sub.add_parser("analyze", parents=[common], help="описать текущую архитектуру")
+    for name, what in TEXT_COMMANDS.items():
+        p = sub.add_parser(name, parents=[common], help={"requirements": "превратить потребность в системную аналитику",
+                                                         "increment": "предложить изменение модели (файлы не меняются)"}[name])
+        p.add_argument("text", help=f"{what}; «-» — читать из stdin")
+    return parser
+
+
+def _warn(text):
+    print(text, file=sys.stderr)
+
+
+def _user_message(args):
+    if args.command not in TEXT_COMMANDS:
+        return RUN_COMMAND_MESSAGE
+    text = sys.stdin.read() if args.text == "-" else args.text
+    if not text.strip():
+        raise ConfigError(f"Пустой {TEXT_COMMANDS[args.command]}")
+    return text
+
+
+def run(args) -> str:
+    project = Path(args.project).expanduser()
+    if not project.is_dir():
+        raise ConfigError(f"Проект не найден: {project}")
+    cfg = load_config(args.config)
+    chain = resolve_chain(cfg, args.command, args.model)
+    messages = [{"role": "system", "content": load_prompt(args.command)},
+                {"role": "user", "content": _user_message(args)}]
+    masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=_warn)
+    chat = FallbackChat(chain, notify=_warn, chat=llm.chat)  # llm.chat берём в момент вызова — удобно подменять в тестах
+    with open_tools(cfg.mcp, notify=_warn) as tools:
+        answer = run_agent(chain[0], messages, project, api_base=cfg.api_base, max_steps=cfg.max_steps,
+                           chat=chat, masker=masker, tools=tools)
+    _warn(f"[модель: {chat.current}]")
+    return answer
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        print(run(args))
+        return 0
+    except (ConfigError, LLMError, MaskingError) as e:
+        print(f"Ошибка: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Прервано", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

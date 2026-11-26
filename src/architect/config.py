@@ -113,7 +113,10 @@ def load_prompt(command: str, prompts_dir=PROMPTS_DIR) -> str:
     path = Path(prompts_dir) / f"{command}.md"
     if not path.is_file():
         raise ConfigError(f"Промпт не найден: {path}")
-    return path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    if text.startswith("---\n") and "\n---\n" in text[4:]:  # служебный заголовок навыка Claude Code (name, description)
+        text = text.split("\n---\n", 1)[1].lstrip("\n")
+    return text
 
 
 def _load_mcp(section) -> McpConfig | None:
