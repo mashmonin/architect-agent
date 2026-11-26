@@ -1,7 +1,7 @@
 # 001 — Задачи
 
 - [x] 0. Установить uv, `uv init`, Python ≥ 3.10, `.gitignore` (`.venv`, `.env`, `.idea`)
-- [ ] 1. `llm.py`: функция `chat()` с одной моделью через LiteLLM; скрипт «hello»
+- [x] 1. `llm.py`: функция `chat()` с одной моделью через LiteLLM; скрипт «hello»
 - [ ] 2. `agent.py`: цикл с одним инструментом `read_file` + песочница + лимит шагов
 - [ ] 3. Тест цикла на фейковой LLM
 - [ ] 4. `config.py` + `architect.yaml`; перенос промптов в `prompts/`
