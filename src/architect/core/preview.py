@@ -6,9 +6,11 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from architect.core.gateway import find
+from architect.core.gateway import CODE_SUFFIXES, find
 
-TEXT_SUFFIXES = {".dsl", ".md", ".txt", ".yaml", ".yml", ".json"}
+# текст, где что-то может лежать: модель, документы, конфиги, скрипты и исходный код (секреты чаще всего именно там)
+TEXT_SUFFIXES = ({".dsl", ".md", ".txt", ".yaml", ".yml", ".json", ".toml", ".ini", ".cfg", ".properties", ".xml", ".sh", ".env"}
+                 | CODE_SUFFIXES)
 MAX_FILE_BYTES = 1_000_000
 
 
@@ -20,6 +22,11 @@ class FileReport:
     occurrences: Counter = field(default_factory=Counter)  # вид -> сколько вхождений в файле
 
 
+def _is_text(path):
+    """По расширению; отдельно — файлы .env и .env.* (у них нет «настоящего» расширения)."""
+    return path.suffix.lower() in TEXT_SUFFIXES or path.name == ".env" or path.name.startswith(".env.")
+
+
 def collect_files(target):
     """Один файл как есть; папка — все текстовые файлы внутри (по расширению и размеру)."""
     target = Path(target)
@@ -28,7 +35,7 @@ def collect_files(target):
     if not target.is_dir():
         raise FileNotFoundError(f"Не найдено: {target}")
     return sorted(p for p in target.rglob("*")
-                  if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES and p.stat().st_size <= MAX_FILE_BYTES)
+                  if p.is_file() and _is_text(p) and p.stat().st_size <= MAX_FILE_BYTES)
 
 
 def preview_file(masker, path):

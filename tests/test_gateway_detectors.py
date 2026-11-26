@@ -86,3 +86,62 @@ def test_categories_filter():
 def test_match_does_not_leak_value_in_repr():
     text = "password=Sup3rS3cret"
     assert "Sup3rS3cret" not in repr(find(text))
+
+
+# ---- ложные срабатывания на коде: ссылка на секрет — не секрет (найдено при проверке истории, spec 003 D4) ----
+
+@pytest.mark.parametrize("text", [
+    "api_key=None", "api_key = None", "token: null", "password = false", "secret: nil",
+    "api_key=api_key", "self.token = token", "password = password", "SECRET_KEY = secret_key",
+    'api_key = os.environ.get("ZAI_API_KEY", "")',
+    "GH_TOKEN=os.environ.get('GH_TOKEN', '')",
+    "token = request.headers[\"Authorization\"]",
+    "password = getpass.getpass()", "secret = self.secret", "password = config.db.password",
+    ': "${GH_TOKEN:?GH_TOKEN не задан}"', 'export X="${API_KEY:-по умолчанию}"',
+    'password: "${DB_PASSWORD}"', "token = tokens[0]",
+    '_PRIORITY = {"SECRET": 0, "URL": 1}', '"token": "{}:{}".format(i, d)', 'password = "%s" % pwd',
+    'token = "ZAI_API_KEY"', 'api_key = "GH_TOKEN"',               # имя переменной окружения, не значение
+    "см. masking.local.yaml и architect.local.yaml",               # имена файлов — не внутренние хосты
+])
+def test_references_to_secrets_are_not_secrets(text):
+    assert found(text) == [], text
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("DB_PASSWORD=hunter2", [("SECRET", "hunter2")]),
+    ("password: changeme", [("SECRET", "changeme")]),               # слово без цифр в config-стиле — всё равно секрет
+    ('api_key = "sk_live_abc123def456"', [("SECRET", "sk_live_abc123def456")]),
+    ('{"password": "p4ss"}', [("SECRET", "p4ss")]),
+    ("token = abc123XYZ789", [("SECRET", "abc123XYZ789")]),
+    ("PIN password=123456", [("SECRET", "123456")]),                # цифровой пароль — секрет; отбрасываем только 0/1/…/99
+    ("auth-service.svc.internal", [("HOST", "auth-service.svc.internal")]),   # настоящий внутренний хост находится
+])
+def test_real_literals_are_still_found(text, expected):
+    assert found(text) == expected
+
+
+# ---- режим кода: в коде литерал всегда в кавычках ----
+
+def test_in_code_files_unquoted_values_are_not_searched_but_quoted_literals_are():
+    assert found("password = hunter2", code=True) == []
+    assert found("DB_PASSWORD=hunter2", code=True) == []
+    assert found('password = "hunter2"', code=True) == [("SECRET", "hunter2")]
+
+
+def test_token_formats_are_found_in_code_too():
+    assert [k for k, _ in found("key = sk-abcdefghijklmnopqrstuvwx1234", code=True)] == ["SECRET"]
+    assert [k for k, _ in found("AKIAABCDEFGHIJKLMNOP", code=True)] == ["SECRET"]
+
+
+def test_code_suffixes_are_recognised():
+    from architect.core.gateway import is_code_file
+    for name in ("a.py", "main.go", "app.ts", "X.java", "run.rs", "lib.c"):
+        assert is_code_file(name), name
+    for name in (".env", "settings.yaml", "a.json", "run.sh", "notes.md", "model.dsl", "Makefile", "id_rsa"):
+        assert not is_code_file(name), name
+
+
+def test_a_constant_that_is_just_the_name_of_a_secret_kind_is_not_a_secret():
+    assert found('integrationAuthTypePassword = "password"') == []
+    assert found('AuthTypeToken = "token"') == []
+    assert found('kind = "api_key", secret = "Sup3rS3cretX"') == [("SECRET", "Sup3rS3cretX")]   # а настоящее значение рядом находится

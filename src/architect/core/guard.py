@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from architect.core.config import ConfigError, load_project_config
-from architect.core.gateway import find
+from architect.core.gateway import find, is_code_file
 
 EXIT_ALLOW, EXIT_BLOCK = 0, 2
 MAX_SCAN_BYTES = 2_000_000
@@ -68,7 +68,7 @@ def main(argv=None, stdin=None) -> int:
         return EXIT_ALLOW  # бинарный файл
 
     text = chunk.decode("utf-8", errors="replace")
-    lines = sorted({text.count("\n", 0, m.start) + 1 for m in find(text, {"secrets"})})
+    lines = sorted({text.count("\n", 0, m.start) + 1 for m in find(text, {"secrets"}, code=is_code_file(path))})
     if not lines:
         return EXIT_ALLOW
     shown = ", ".join(str(n) for n in lines[:MAX_LINES_SHOWN]) + (" …" if len(lines) > MAX_LINES_SHOWN else "")

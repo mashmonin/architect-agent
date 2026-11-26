@@ -48,9 +48,53 @@ _SENSITIVE_KEY = (r"[\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|acces
 # значение не должно быть уже заглушкой (<...>) или переменной (${...}) — так маскирование идемпотентно
 _VALUE = r"[^\s\"',;}\]<$][^\s\"',;}\]]*"
 
+
+# ключ=значение: отдельный детектор, потому что литерал нужно отличать от ссылки на значение в коде
+_KEY_VALUE = re.compile(
+    rf"(?i)(?<![\w.-])(?<!\$\{{)(?P<key>{_SENSITIVE_KEY})[\"']?\s*[:=]\s*"
+    rf"(?:(?P<q>[\"'])(?P<quoted>[^\"'\n]+)(?P=q)|(?P<plain>{_VALUE}))")
+_NOT_A_VALUE = {"none", "null", "nil", "true", "false", "undefined", "nan"}
+_DOTTED_CHAIN = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")      # os.environ.get, self.token, config.db.password
+_SENSITIVE_WORD = re.compile(r"(?i)(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)")
+_ENV_NAME = re.compile(r"[A-Z][A-Z_]{2,}")                            # "ZAI_API_KEY": имя переменной окружения, не значение
+CODE_SUFFIXES = {".py", ".go", ".js", ".jsx", ".ts", ".tsx", ".java", ".kt", ".rs", ".c", ".h", ".cc", ".cpp", ".cs", ".rb",
+                 ".php", ".swift", ".scala"}
+
+
+def is_code_file(path) -> bool:
+    """Файл с исходным кодом: в нём секрет-литерал всегда в кавычках, а голое «имя = значение» — ссылка на переменную."""
+    return Path(path).suffix.lower() in CODE_SUFFIXES
+
+
+def _is_literal(key, quoted, plain, code):
+    """Это значение-литерал (возможный секрет) или ссылка на значение в коде?"""
+    if quoted is not None:
+        value = quoted.strip()
+        if not value or value[0] in "<$" or "{" in value or "}" in value or "%s" in value or "%(" in value:
+            return False  # заглушка, переменная, формат-строка
+        if _ENV_NAME.fullmatch(value) or _SENSITIVE_WORD.fullmatch(value):
+            return False  # имя переменной окружения или просто слово «password»/«token»: это название, не значение
+        return True
+    if code:
+        return False  # в коде без кавычек стоит ссылка на переменную или выражение
+    value = plain.strip().rstrip(",;")
+    if value.lower() in _NOT_A_VALUE or (value.isdigit() and len(value) <= 2):
+        return False
+    squash = lambda t: t.lower().replace("_", "").replace("-", "")
+    if squash(value) == squash(key.rsplit(".", 1)[-1]):
+        return False  # api_key=api_key
+    if any(ch in value for ch in "()[]") or _DOTTED_CHAIN.fullmatch(value.split("(")[0]):
+        return False  # вызов, индексация, цепочка атрибутов
+    return True
+
+
+def _key_value_matches(text, code):
+    for m in _KEY_VALUE.finditer(text):
+        group = "quoted" if m.group("quoted") is not None else "plain"
+        if _is_literal(m.group("key"), m.group("quoted"), m.group("plain"), code):
+            yield Match("SECRET", *m.span(group))
+
 _SECRET_PATTERNS = [
-    # key=value, key: value, "key": "value"  -> маскируем только значение
-    (re.compile(rf"(?i)(?<![\w.-]){_SENSITIVE_KEY}[\"']?\s*[:=]\s*[\"']?(?P<v>{_VALUE})"), "v"),
     # DSL-пара: "apiKey" "abc123"  -> только значение
     (re.compile(rf"(?i)[\"']{_SENSITIVE_KEY}[\"']\s+[\"'](?P<v>[^\"'<$][^\"']*)[\"']"), "v"),
     # известные форматы токенов
@@ -67,7 +111,8 @@ _SECRET_PATTERNS = [
 
 # ---- инфраструктура ----
 _URL = re.compile(r"(?i)(?:\bjdbc:)?\b[a-z][a-z0-9+.-]{1,15}://[^\s\"'<>)\]]+")
-_HOST = re.compile(r"(?i)(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:local|internal|corp|lan|intra)\b")
+_HOST = re.compile(r"(?i)(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:local|internal|corp|lan|intra)\b"
+                   r"(?!\.(?:ya?ml|json|toml|md|txt|py|dsl|conf|cfg|ini|env|log|lock|sh|xml|html?|example)\b)")
 _IP = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)")
 
 # ---- персональные данные ----
@@ -81,7 +126,8 @@ def _is_public_ip(text):
     return not (text.startswith("127.") or text == "0.0.0.0")
 
 
-def _candidates(text):
+def _candidates(text, code=False):
+    yield from _key_value_matches(text, code)
     for pattern, group in _SECRET_PATTERNS:
         for m in pattern.finditer(text):
             s, e = m.span(group) if group else m.span()
@@ -123,17 +169,18 @@ def _inside_dsl_regions(text, matches):
             yield match
 
 
-def find(text, categories=ALL_CATEGORIES, terms=None, dsl=False):
+def find(text, categories=ALL_CATEGORIES, terms=None, dsl=False, code=False):
     """Найти чувствительные фрагменты. Возвращает непересекающиеся Match по порядку в тексте.
 
     categories -- какие категории искать (по умолчанию все).
     terms      -- словарь названий и ФИО (Terms); без него NAME и PERSON не находятся.
     dsl        -- текст на Structurizr DSL: слова из словаря ищутся только в строках и
                   комментариях, чтобы не ломать идентификаторы кода (шаблонные детекторы — везде).
+    code       -- файл с исходным кодом (is_code_file): секрет-литерал ищется только в кавычках.
     При пересечении побеждает тот, что начинается раньше; при равном начале — длиннее, затем по приоритету.
     """
     wanted = {kind for cat in categories for kind in CATEGORIES[cat]}
-    candidates = list(_candidates(text))
+    candidates = list(_candidates(text, code))
     if terms is not None:
         term_matches = terms.matches(text)
         candidates.extend(_inside_dsl_regions(text, sorted(term_matches, key=lambda m: m.start)) if dsl else term_matches)

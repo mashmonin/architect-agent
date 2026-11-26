@@ -185,3 +185,30 @@ def test_docs_state_the_limits_of_the_guard_honestly():
     text = (REPO / "docs" / "host-mode.md").read_text(encoding="utf-8")
     for must in ("architect guard", "onFailure", "2.1.295", "@", "Bash", "Grep", "второй рубеж"):
         assert must in text, must
+
+
+# ---- обычный код не должен блокироваться (найдено при проверке на реальном репозитории) ----
+
+def test_source_code_that_only_reads_keys_is_not_blocked(project, capsys):
+    path = make(project, "client.py", 'import os\napi_key = os.environ.get("ZAI_API_KEY", "")\ntoken = None\nself.password = password\n')
+    assert run_guard(hook_input(path, project), capsys)[0] == 0
+
+
+def test_source_code_with_a_quoted_literal_is_still_blocked(project, capsys):
+    path = make(project, "settings.py", 'PASSWORD = "hunter2-real"\n')
+    assert run_guard(hook_input(path, project), capsys)[0] == 2
+
+
+def test_shell_and_env_files_keep_the_full_check_because_values_are_unquoted_there(project, capsys):
+    assert run_guard(hook_input(make(project, ".env", "DB_PASSWORD=hunter2\n"), project), capsys)[0] == 2
+    assert run_guard(hook_input(make(project, "run.sh", "export API_TOKEN=abc123XYZ\n"), project), capsys)[0] == 2
+
+
+def test_shell_param_expansion_is_not_a_secret(project, capsys):
+    path = make(project, "ci.sh", ': "${GH_TOKEN:?GH_TOKEN не задан}"\n')
+    assert run_guard(hook_input(path, project), capsys)[0] == 0
+
+
+def test_documented_limit_unquoted_assignment_in_a_code_file_is_not_seen(project, capsys):
+    path = make(project, "odd.py", "password=hunter2\n")      # так в коде не пишут; сторож это не ловит
+    assert run_guard(hook_input(path, project), capsys)[0] == 0

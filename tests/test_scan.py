@@ -205,3 +205,25 @@ def test_not_checked_note_is_present_in_the_report_text_not_only_in_stderr(proje
     cfg.write_text("masking:\n  terms_file: нет.yaml\n", encoding="utf-8")
     main([str(project), "--config", str(cfg)])
     assert "Не проверялись" in capsys.readouterr().out
+
+
+def test_scan_treats_code_files_like_the_guard_does(tmp_path):
+    (tmp_path / "client.py").write_text('api_key = os.environ.get("K", "")\ntoken = None\n', encoding="utf-8")
+    (tmp_path / "settings.py").write_text('PASSWORD = "hunter2-real"\n', encoding="utf-8")
+    (tmp_path / "prod.env").write_text("DB_PASSWORD=hunter2\n", encoding="utf-8")
+    report = scan_target(tmp_path, masker())
+    assert {(f.path, f.kind) for f in report.findings} == {("settings.py", "SECRET"), ("prod.env", "SECRET")}
+
+
+def test_code_mode_is_what_decides_for_unquoted_assignments(tmp_path):
+    (tmp_path / "odd.py").write_text("password=hunter2\n", encoding="utf-8")        # в коде так не пишут: не секрет
+    (tmp_path / "prod.cfg").write_text("password=hunter2\n", encoding="utf-8")       # а в конфиге — секрет
+    report = scan_target(tmp_path, masker())
+    assert {(f.path, f.kind) for f in report.findings} == {("prod.cfg", "SECRET")}
+
+
+def test_files_named_exactly_dotenv_are_scanned(tmp_path):
+    (tmp_path / ".env").write_text("API_TOKEN=abc123XYZ789\n", encoding="utf-8")
+    (tmp_path / ".env.local").write_text("DB_PASSWORD=hunter2\n", encoding="utf-8")
+    report = scan_target(tmp_path, masker())
+    assert {f.path for f in report.findings} == {".env", ".env.local"}

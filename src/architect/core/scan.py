@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from architect.core.config import ConfigError, CoreConfig, default_config_path, load_core_config
-from architect.core.gateway import ALL_CATEGORIES, Masker, MaskingError, build_masker, find
+from architect.core.gateway import ALL_CATEGORIES, Masker, MaskingError, build_masker, find, is_code_file
 from architect.core.tools import Tool, ToolError, ToolResult
 from architect.core.preview import collect_files
 
@@ -58,7 +58,7 @@ def scan_target(target, masker, root=None) -> ScanReport:
         text = path.read_text(encoding="utf-8", errors="replace")
         dsl = path.suffix.lower() == ".dsl"
         rel = str(path.relative_to(base)) if path.is_relative_to(base) else path.name
-        for match in find(text, masker.categories, masker.terms, dsl):
+        for match in find(text, masker.categories, masker.terms, dsl, code=is_code_file(path)):
             findings.append(Finding(rel, text.count("\n", 0, match.start) + 1, match.kind))
     findings.sort(key=lambda f: (f.path, f.line, f.kind))
     return ScanReport(len(files), findings, _not_checked(masker))
