@@ -11,12 +11,13 @@ from architect.llm import chat as default_chat
 from architect.tools import default_tools
 
 
-def run_agent(model, messages, project, api_base=None, max_steps=10, chat=default_chat, masker=None, tools=None):
+def run_agent(model, messages, project, api_base=None, max_steps=10, chat=default_chat, masker=None, tools=None, on_tool=None):
     """Гоняем цикл, пока модель просит инструменты. Возвращаем финальный текст.
 
     chat подставляется параметром, чтобы в тестах использовать фейковую LLM.
     masker -- Masker; без него маскирования нет (CLI всегда его передаёт), а внешние инструменты не работают.
     tools  -- ToolSet; по умолчанию только read_file.
+    on_tool -- колбэк on_tool(name, args, result): журнал вызовов с настоящими значениями (остаётся локально).
     Ошибка маскирования (MaskingError) останавливает агента: ничего не отправляется.
     """
     tools = tools or default_tools()
@@ -42,6 +43,8 @@ def run_agent(model, messages, project, api_base=None, max_steps=10, chat=defaul
                 args = {}
             args = _restore(masker, args)  # локальный инструмент работает с настоящими значениями
             result = tools.run(Path(project), call.function.name, args, masker)
+            if on_tool is not None:
+                on_tool(call.function.name, args, result)
             text = result.text
             if masker is not None:  # результат (и текст ошибки) — только маскированным
                 text = masker.mask(text, dsl=result.dsl)

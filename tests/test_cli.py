@@ -187,9 +187,9 @@ def test_masking_warning_when_dictionary_is_missing(env, capsys):
     assert code == 0 and "Словарь названий пуст или не найден" in err
 
 
-def test_without_mcp_section_only_read_file_is_offered(env, capsys):
+def test_without_mcp_section_only_local_tools_are_offered(env, capsys):
     run(env, capsys, "validate")
-    assert [t["function"]["name"] for t in env.fake.calls[0]["tools"]] == ["read_file"]
+    assert [t["function"]["name"] for t in env.fake.calls[0]["tools"]] == ["read_file", "read_dsl"]
 
 
 def test_python_dash_m_entry_point_exists():

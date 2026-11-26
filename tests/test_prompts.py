@@ -32,10 +32,15 @@ def test_increment_keeps_formats_and_tags():
         assert kept in text
 
 
-@pytest.mark.parametrize("command", ["validate", "analyze", "increment"])
-def test_commands_that_read_the_model_use_path_based_mcp_tools(command):
+def test_validate_calls_mcp_validate_with_path():
+    assert "`validate` с параметром `path` = `structurizr/workspace.dsl`" in load_prompt("validate")
+
+
+@pytest.mark.parametrize("command", ["analyze", "increment"])
+def test_commands_that_need_the_structure_read_it_with_read_dsl(command):
     text = load_prompt(command)
-    assert "`path` = `structurizr/workspace.dsl`" in text
+    assert "`read_dsl` с параметром `path` = `structurizr/workspace.dsl`" in text
+    assert "ответа MCP извлеки" not in text and "`inspect` с параметром" not in text   # inspect структуры не возвращает
 
 
 def test_claude_code_front_matter_is_stripped_but_body_kept():

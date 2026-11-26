@@ -11,6 +11,7 @@ from architect.llm import LLMError
 from architect.router import FallbackChat, resolve_chain
 from architect.structurizr import open_tools
 
+OK_MARKER, ERRORS_MARKER = "ошибок не найдено", "ошибки найдены"  # из формата вывода prompts/validate.md
 RUN_COMMAND_MESSAGE = "Выполни команду."  # validate и analyze берут всё из промпта и проекта
 TEXT_COMMANDS = {"requirements": "текст потребности", "increment": "описание архитектурного изменения"}
 
@@ -45,6 +46,21 @@ def _user_message(args):
     return text
 
 
+def verify_validate(answer, tool_log, warn):
+    """ADR 0009: приписать дословный ответ MCP и предупредить, если вердикт модели с ним расходится."""
+    results = [result.text for name, _, result in tool_log if name == "validate"]
+    if not results:
+        warn("⚠️ Модель не вызывала validate: вердикту выше доверять нельзя")
+        return answer
+    mcp_answer = results[-1]
+    mcp_ok = mcp_answer.strip() == "OK"
+    if mcp_ok and ERRORS_MARKER in answer:
+        warn("⚠️ Ответ модели расходится с MCP: сервер вернул OK, а модель пишет об ошибках. Доверяйте блоку «Ответ MCP»")
+    elif not mcp_ok and OK_MARKER in answer:
+        warn("⚠️ Ответ модели расходится с MCP: сервер нашёл ошибки, а модель пишет, что их нет. Доверяйте блоку «Ответ MCP»")
+    return f"{answer}\n\n--- Ответ MCP (дословно) ---\n{mcp_answer}"
+
+
 def run(args) -> str:
     project = Path(args.project).expanduser()
     if not project.is_dir():
@@ -55,9 +71,13 @@ def run(args) -> str:
                 {"role": "user", "content": _user_message(args)}]
     masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=_warn)
     chat = FallbackChat(chain, notify=_warn, chat=llm.chat)  # llm.chat берём в момент вызова — удобно подменять в тестах
+    tool_log = []
     with open_tools(cfg.mcp, notify=_warn) as tools:
         answer = run_agent(chain[0], messages, project, api_base=cfg.api_base, max_steps=cfg.max_steps,
-                           chat=chat, masker=masker, tools=tools)
+                           chat=chat, masker=masker, tools=tools,
+                           on_tool=lambda name, tool_args, result: tool_log.append((name, tool_args, result)))
+    if args.command == "validate":
+        answer = verify_validate(answer, tool_log, _warn)
     _warn(f"[модель: {chat.current}]")
     return answer
 

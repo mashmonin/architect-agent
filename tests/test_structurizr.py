@@ -151,15 +151,15 @@ def test_agent_end_to_end_nothing_real_reaches_llm_or_mcp(project):
 
 # ---- open_tools ----
 
-def test_open_tools_without_config_gives_only_read_file():
+def test_open_tools_without_config_gives_only_local_tools():
     with open_tools(None) as tools:
-        assert [s["function"]["name"] for s in tools.specs] == ["read_file"]
+        assert [s["function"]["name"] for s in tools.specs] == ["read_file", "read_dsl"]
 
 
 def test_open_tools_degrades_gracefully_when_mcp_is_unavailable():
     notes = []
     with open_tools(McpConfig(command="/нет/такой/команды", args=[], timeout=10), notify=notes.append) as tools:
-        assert [s["function"]["name"] for s in tools.specs] == ["read_file"]
+        assert [s["function"]["name"] for s in tools.specs] == ["read_file", "read_dsl"]
     assert len(notes) == 1 and "MCP Structurizr недоступен" in notes[0]
 
 
@@ -169,7 +169,7 @@ def test_open_tools_with_working_server_adds_validate_and_inspect():
     fake = str(Path(__file__).parent / "fake_mcp_server.py")
     with open_tools(McpConfig(command=sys.executable, args=[fake], timeout=30)) as tools:
         names = [s["function"]["name"] for s in tools.specs]
-        assert names == ["read_file", "validate", "inspect"]
+        assert names == ["read_file", "read_dsl", "validate", "inspect"]
 
 
 # ---- секция mcp в конфиге ----

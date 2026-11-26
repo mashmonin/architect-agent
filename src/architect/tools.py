@@ -3,6 +3,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from architect.dsl import DslError, flatten
+
 MAX_FILE_CHARS = 100_000  # защита от огромных файлов в контексте модели
 
 
@@ -95,8 +97,39 @@ READ_FILE = Tool(
 )
 
 
+# ---- read_dsl ----
+
+def _run_read_dsl(project, args, masker):
+    try:
+        text = flatten(project, args.get("path", "")).text
+    except DslError as e:
+        raise ToolError(str(e)) from None
+    if len(text) > MAX_FILE_CHARS:
+        text = text[:MAX_FILE_CHARS] + "\n... [модель обрезана]"
+    return ToolResult(text, dsl=True)  # это код DSL: маскируется в DSL-режиме (ADR 0006)
+
+
+READ_DSL = Tool(
+    spec={
+        "type": "function",
+        "function": {
+            "name": "read_dsl",
+            "description": "Прочитать архитектурную модель Structurizr DSL целиком одним текстом: главный .dsl-файл "
+                           "с автоматически развёрнутыми директивами !include. Используй, чтобы узнать элементы, "
+                           "связи, теги и представления модели.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "главный файл, например structurizr/workspace.dsl"}},
+                "required": ["path"],
+            },
+        },
+    },
+    run=_run_read_dsl,
+)
+
+
 def default_tools() -> ToolSet:
-    return ToolSet(READ_FILE)
+    return ToolSet(READ_FILE, READ_DSL)
 
 
 def run_tool(project, name, args, masker=None) -> ToolResult:

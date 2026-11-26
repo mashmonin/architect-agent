@@ -26,8 +26,8 @@ class Recorder:
         return ToolResult(self.text)
 
 
-def test_default_set_has_only_read_file():
-    assert [s["function"]["name"] for s in default_tools().specs] == ["read_file"]
+def test_default_set_has_read_file_and_read_dsl():
+    assert [s["function"]["name"] for s in default_tools().specs] == ["read_file", "read_dsl"]
 
 
 def test_specs_list_all_tools():
