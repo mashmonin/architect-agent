@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": ["run", "--project", "/ABSOLUTE/PATH/TO/architect-agent", "architect", "guard"],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

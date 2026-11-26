@@ -13,6 +13,9 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] == "mcp":
         return _run_mcp(argv[1:])
+    if argv and argv[0] == "guard":  # хук-сторож для Claude Code: ядро, LiteLLM не нужен
+        from architect.core.guard import main as guard_main
+        return guard_main(argv[1:])
     if argv and argv[0] == "prompt":  # печать промпта команды: ядро, LiteLLM не нужен
         from architect.core.prompts import main as prompt_main
         return prompt_main(argv[1:])

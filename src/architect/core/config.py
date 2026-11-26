@@ -59,6 +59,16 @@ def load_core_config(path=DEFAULT_CONFIG) -> CoreConfig:
     return CoreConfig(masking=parse_masking(data.get("masking"), path), mcp=parse_mcp(data.get("mcp")))
 
 
+def load_project_config(project: Path, explicit=None) -> CoreConfig:
+    """Конфиг: --config → <проект>/architect.yaml → общий architect.yaml (если есть) → значения по умолчанию."""
+    if explicit:
+        return load_core_config(explicit)
+    for candidate in (project / "architect.yaml", DEFAULT_CONFIG):
+        if candidate.is_file():
+            return load_core_config(candidate)
+    return CoreConfig(masking=MaskingConfig(terms_file=project / "masking.local.yaml"))
+
+
 def parse_masking(section, config_path: Path) -> MaskingConfig:
     """Секция masking. Ошибки не прощаем: опечатка не должна тихо ослабить защиту."""
     result = MaskingConfig(terms_file=config_path.parent / "masking.local.yaml")

@@ -11,7 +11,7 @@
 - [x] B3. Тексты описаний инструментов для моделей хоста (честное описание `inspect`, предупреждение, что модель уходит на внешний сервис и маскируется по настройкам) + тест (решение про `--allow-unmasked` снято ADR 0012)
 - [x] B4. Проверить по документации хостов: MCP-промпты как слэш-команды, протокол хука чтения, вход Codex; записать выводы в spec («проверено» / «не подтверждено»)
 - [x] B5. Промпты команд как MCP-промпты (только Claude Code: `/mcp__architect__<команда>`); сниппеты подключения: `claude mcp add architect -- …` и `.mcp.json` с `--project ${CLAUDE_PROJECT_DIR:-.}`, `config.toml` для Codex с увеличенными `startup_timeout_sec`/`tool_timeout_sec`, фрагмент `AGENTS.md` для Codex; настраиваемый лимит `read_dsl` (под 25 000 токенов Claude Code); тест, что `instructions` ≤ 512 символов
-- [ ] B6. Хук-сторож `architect guard` для Claude Code: `PreToolUse` на `Read`, читает JSON со stdin (`tool_input.file_path`), при секретах — код 2 и причина в stderr (значений в ней нет), `onFailure: "block"`; пример `.claude/settings.json`; тест на фиктивном вводе хука; ограничения (`@`-ссылки, `Bash`, `Grep`) — в README. Для Codex в первой версии не делаем (нет инструмента Read)
+- [x] B6. Хук-сторож `architect guard` для Claude Code: `PreToolUse` на `Read`, читает JSON со stdin (`tool_input.file_path`), при секретах — код 2 и причина в stderr (значений в ней нет), `onFailure: "block"`; пример `.claude/settings.json`; тест на фиктивном вводе хука; ограничения (`@`-ссылки, `Bash`, `Grep`) — в README. Для Codex в первой версии не делаем (нет инструмента Read)
 - [ ] B7. Живая проверка на настоящем `mcp.structurizr.com` (синтетический проект); ручная проверка в Claude Code пользователем; Codex — по возможности
 
 ## C. CLI для публичного релиза

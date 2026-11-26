@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from architect.core.config import DEFAULT_CONFIG, ConfigError, CoreConfig, MaskingConfig, McpConfig, load_core_config
+from architect.core.config import ConfigError, CoreConfig, McpConfig, load_project_config
 from architect.core.gateway import MaskingError, build_masker
 from architect.core.mcp_client import McpSession
 from architect.core.scan import SCAN
@@ -118,16 +118,6 @@ def build_server(project, config: CoreConfig, masker, remote_enabled=True, max_o
         _register(server, tools, name, project, masker)
     _register_prompts(server, remote_enabled)
     return server, remote
-
-
-def load_project_config(project: Path, explicit=None) -> CoreConfig:
-    """Конфиг: --config → <проект>/architect.yaml → общий architect.yaml (если есть) → значения по умолчанию."""
-    if explicit:
-        return load_core_config(explicit)
-    for candidate in (project / "architect.yaml", DEFAULT_CONFIG):
-        if candidate.is_file():
-            return load_core_config(candidate)
-    return CoreConfig(masking=MaskingConfig(terms_file=project / "masking.local.yaml"))
 
 
 def _output_limit(value):
