@@ -1,0 +1,5 @@
+# Словарь вымышленных названий демонстрационного проекта. В реальных проектах такой файл
+# называется masking.local.yaml и лежит вне git (см. masking.local.example.yaml в корне репозитория).
+names:
+  - Zorblax Clinic
+  - ZorblaxPortal

@@ -4,3 +4,7 @@
 __pycache__/
 *.egg-info/
 masking.local.yaml
+
+# служебные файлы, которые создаёт ручная проверка в демонстрационном проекте
+examples/synthetic-project/.mcp.json
+examples/synthetic-project/.claude/

@@ -1,0 +1,8 @@
+# Конфиг демонстрационного проекта; его автоматически находит `architect mcp --project examples/synthetic-project`.
+masking:
+  terms_file: terms.example.yaml
+mcp:
+  structurizr:
+    command: npx
+    args: [-y, mcp-remote, "https://mcp.structurizr.com/mcp"]
+    timeout: 60
