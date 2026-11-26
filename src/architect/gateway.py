@@ -269,6 +269,14 @@ class Masker:
             return self._by_placeholder.get(key, m.group(0))
         return _PLACEHOLDER.sub(restore, text)  # один проход: подставленное повторно не сканируется
 
+    def replacements(self):
+        """[(заглушка, вид, значение)] в порядке появления — для предпросмотра.
+
+        Значения секретов не отдаются никогда (None): даже этот метод не может их раскрыть.
+        """
+        return [(f"<{kind}_{number}>", kind, None if kind == "SECRET" else value)
+                for (kind, number), value in self._by_placeholder.items()]
+
     def counts(self):
         """Сколько разных значений замаскировано по видам, например {"EMAIL": 2}."""
         return dict(self._next_counts())
