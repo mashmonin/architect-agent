@@ -1,7 +1,7 @@
 """Промпты агента (spec 001, задача 7а, ADR 0008)."""
 import pytest
 
-from architect.config import COMMANDS, load_prompt
+from architect.core.prompts import COMMANDS, load_prompt
 from architect.core.gateway import find
 
 

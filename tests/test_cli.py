@@ -66,7 +66,7 @@ def test_commands_without_text_use_prompt_as_system_message(env, capsys, command
 
 @pytest.mark.parametrize("command", ["validate", "analyze", "requirements", "increment"])
 def test_each_command_gets_exactly_its_own_prompt(env, capsys, command):
-    from architect.config import load_prompt
+    from architect.core.prompts import load_prompt
     args = [command, "текст"] if command in ("requirements", "increment") else [command]
     run(env, capsys, *args)
     assert env.fake.calls[0]["messages"][0]["content"] == load_prompt(command)

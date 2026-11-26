@@ -1,7 +1,9 @@
 """Тесты чтения architect.yaml и промптов (задача 4)."""
 import pytest
 
-from architect.config import COMMANDS, DEFAULT_CONFIG, ConfigError, load_config, load_prompt
+from architect.cli.config import load_config
+from architect.core.config import DEFAULT_CONFIG, ConfigError
+from architect.core.prompts import COMMANDS, load_prompt
 
 
 def write(tmp_path, text):

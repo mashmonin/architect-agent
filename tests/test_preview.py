@@ -130,3 +130,12 @@ def test_script_end_to_end(project, tmp_path_factory):
 def test_script_reports_missing_target_without_traceback(tmp_path):
     done = run_script(str(tmp_path / "nope"), cwd=tmp_path)
     assert done.returncode != 0 and "Ошибка" in done.stderr and "Traceback" not in done.stderr
+
+
+def test_script_needs_no_default_model_it_uses_only_the_core_config(project, tmp_path_factory):
+    cfg_dir = tmp_path_factory.mktemp("core_cfg")
+    (cfg_dir / "terms.yaml").write_text("names:\n  - Lavamed\n", encoding="utf-8")
+    (cfg_dir / "architect.yaml").write_text("masking:\n  terms_file: terms.yaml\n", encoding="utf-8")   # без default_model
+    done = run_script(str(project), "--config", str(cfg_dir / "architect.yaml"), cwd=project)
+    assert done.returncode == 0, done.stderr
+    assert "<NAME_1>" in done.stdout

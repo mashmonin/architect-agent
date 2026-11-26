@@ -4,7 +4,8 @@ import json
 import pytest
 
 from architect.cli.agent import run_agent
-from architect.config import ConfigError, McpConfig, load_config
+from architect.cli.config import load_config
+from architect.core.config import ConfigError, McpConfig
 from architect.core.gateway import Masker, MaskingError, Terms
 from architect.cli.llm import Function, Reply, ToolCall
 from architect.core.mcp_client import McpError, McpResult
@@ -209,7 +210,7 @@ def test_mcp_bad_config_is_error(tmp_path, body):
 
 
 def test_real_config_enables_structurizr_mcp():
-    from architect.config import DEFAULT_CONFIG
+    from architect.core.config import DEFAULT_CONFIG
     mcp = load_config(DEFAULT_CONFIG).mcp
     assert mcp is not None and "mcp-remote" in mcp.args and mcp.args[0] == "-y"
 
@@ -218,6 +219,6 @@ def test_real_config_enables_structurizr_mcp():
 
 @pytest.mark.parametrize("command", ["validate", "analyze"])
 def test_prompts_use_path_not_dsl_text(command):
-    from architect.config import load_prompt
+    from architect.core.prompts import load_prompt
     text = load_prompt(command)
     assert "параметром `path`" in text and "в параметре `dsl`" not in text

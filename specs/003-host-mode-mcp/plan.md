@@ -19,7 +19,8 @@ architect-agent/
     │   ├── mcp_client.py         # McpSession (клиент к удалённому Structurizr)
     │   ├── structurizr.py        # validate/inspect поверх MCP
     │   ├── scan.py               # сторож: поиск чувствительных данных (на базе preview)
-    │   └── config.py             # masking, mcp.structurizr (без обязательного default_model)
+    │   ├── config.py             # masking, mcp.structurizr (без обязательного default_model)
+    │   └── prompts.py            # промпты команд (общие для CLI и MCP-промптов хоста)
     ├── mcp_server/               # режим хоста: `architect mcp`
     │   └── server.py
     └── cli/                      # автономный режим (нужен extra [agent])

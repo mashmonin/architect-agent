@@ -1,4 +1,7 @@
-"""Чтение architect.yaml и промптов команд (конституция п.1 и п.2: модель и промпты — данные)."""
+"""Общая часть конфигурации: секции masking и mcp (читают и CLI, и MCP-сервер, ADR 0011).
+
+default_model, api_base и routes — только автономный режим, см. architect.cli.config.
+"""
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -6,20 +9,12 @@ import yaml
 
 from architect.core.gateway import ALL_CATEGORIES
 
-ROOT = Path(__file__).resolve().parents[2]  # корень репозитория
+ROOT = Path(__file__).resolve().parents[3]  # корень репозитория
 DEFAULT_CONFIG = ROOT / "architect.yaml"
-PROMPTS_DIR = ROOT / "prompts"
-COMMANDS = ("validate", "analyze", "requirements", "increment")
 
 
 class ConfigError(Exception):
     """Понятная ошибка конфигурации."""
-
-
-@dataclass
-class Route:
-    model: str
-    fallback: list = field(default_factory=list)
 
 
 @dataclass
@@ -38,16 +33,13 @@ class McpConfig:
 
 
 @dataclass
-class Config:
-    default_model: str
-    api_base: str | None = None
-    max_steps: int = 10
-    routes: dict = field(default_factory=dict)  # команда -> Route
+class CoreConfig:
     masking: MaskingConfig = field(default_factory=MaskingConfig)
-    mcp: McpConfig | None = None  # нет секции — MCP не используется
+    mcp: McpConfig | None = None  # нет секции — MCP Structurizr не используется
 
 
-def load_config(path=DEFAULT_CONFIG) -> Config:
+def read_config_file(path) -> dict:
+    """Прочитать yaml-файл конфигурации как словарь (пустой файл — пустой словарь)."""
     path = Path(path)
     if not path.is_file():
         raise ConfigError(f"Конфиг не найден: {path}")
@@ -55,28 +47,19 @@ def load_config(path=DEFAULT_CONFIG) -> Config:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as e:
         raise ConfigError(f"Не удалось разобрать {path}: {e}") from e
-    if not isinstance(data, dict) or not data.get("default_model"):
-        raise ConfigError(f"В {path} обязателен ключ default_model")
-
-    routes = {}
-    for command, rule in (data.get("routes") or {}).items():
-        if command not in COMMANDS:
-            raise ConfigError(f"Неизвестная команда в routes: {command!r} (есть: {', '.join(COMMANDS)})")
-        if not isinstance(rule, dict) or not rule.get("model"):
-            raise ConfigError(f"У правила routes.{command} обязателен ключ model")
-        routes[command] = Route(rule["model"], list(rule.get("fallback") or []))
-
-    return Config(
-        default_model=data["default_model"],
-        api_base=data.get("api_base"),
-        max_steps=int(data.get("max_steps", 10)),
-        routes=routes,
-        masking=_load_masking(data.get("masking"), path),
-        mcp=_load_mcp(data.get("mcp")),
-    )
+    if not isinstance(data, dict):
+        raise ConfigError(f"Конфиг {path} должен быть словарём «ключ: значение»")
+    return data
 
 
-def _load_masking(section, config_path: Path) -> MaskingConfig:
+def load_core_config(path=DEFAULT_CONFIG) -> CoreConfig:
+    """Только общие секции; остальные ключи (default_model, routes, ...) игнорируются."""
+    path = Path(path)
+    data = read_config_file(path)
+    return CoreConfig(masking=parse_masking(data.get("masking"), path), mcp=parse_mcp(data.get("mcp")))
+
+
+def parse_masking(section, config_path: Path) -> MaskingConfig:
     """Секция masking. Ошибки не прощаем: опечатка не должна тихо ослабить защиту."""
     result = MaskingConfig(terms_file=config_path.parent / "masking.local.yaml")
     if section is None:
@@ -106,20 +89,7 @@ def _load_masking(section, config_path: Path) -> MaskingConfig:
     return result
 
 
-def load_prompt(command: str, prompts_dir=PROMPTS_DIR) -> str:
-    """Текст промпта команды из prompts/<команда>.md."""
-    if command not in COMMANDS:
-        raise ConfigError(f"Неизвестная команда {command!r} (есть: {', '.join(COMMANDS)})")
-    path = Path(prompts_dir) / f"{command}.md"
-    if not path.is_file():
-        raise ConfigError(f"Промпт не найден: {path}")
-    text = path.read_text(encoding="utf-8")
-    if text.startswith("---\n") and "\n---\n" in text[4:]:  # служебный заголовок навыка Claude Code (name, description)
-        text = text.split("\n---\n", 1)[1].lstrip("\n")
-    return text
-
-
-def _load_mcp(section) -> McpConfig | None:
+def parse_mcp(section) -> McpConfig | None:
     if section is None:
         return None
     if not isinstance(section, dict) or set(section) - {"structurizr"}:

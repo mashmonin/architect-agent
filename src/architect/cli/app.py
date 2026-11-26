@@ -5,7 +5,9 @@ from pathlib import Path
 
 from architect.cli import llm
 from architect.cli.agent import run_agent
-from architect.config import DEFAULT_CONFIG, ConfigError, load_config, load_prompt
+from architect.cli.config import load_config
+from architect.core.config import DEFAULT_CONFIG, ConfigError
+from architect.core.prompts import load_prompt
 from architect.core.gateway import MaskingError, build_masker
 from architect.cli.llm import LLMError
 from architect.cli.router import FallbackChat, resolve_chain

@@ -2,7 +2,7 @@
 import pytest
 
 from architect.cli.agent import run_agent
-from architect.config import Config, Route
+from architect.cli.config import Config, Route
 from architect.cli.llm import LLMError, Reply
 from architect.cli.router import FallbackChat, resolve_chain
 

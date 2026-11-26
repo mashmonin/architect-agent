@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from architect.config import DEFAULT_CONFIG, load_config
+from architect.core.config import DEFAULT_CONFIG, load_core_config
 from architect.core.gateway import MaskingError, build_masker
 from architect.core.preview import collect_files, format_report, preview_file
 
@@ -17,7 +17,7 @@ ap.add_argument("--config", default=DEFAULT_CONFIG)
 args = ap.parse_args()
 
 try:
-    cfg = load_config(args.config)
+    cfg = load_core_config(args.config)
     masker = build_masker(cfg.masking.categories, cfg.masking.terms_file, notify=lambda t: print(t, file=sys.stderr))
     target = Path(args.target).expanduser()
     files = collect_files(target)

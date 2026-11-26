@@ -15,7 +15,8 @@ REPO = Path(__file__).resolve().parents[1]
 # сторона LLM: ни ядро, ни MCP-сервер не должны её загружать
 LLM_SIDE = ("litellm", "architect.cli.llm", "architect.cli.agent", "architect.cli.router", "architect.cli")
 CORE_MODULES = ["architect.core.gateway", "architect.core.dsl", "architect.core.tools", "architect.core.mcp_client",
-                "architect.core.structurizr", "architect.core.preview", "architect.config"]
+                "architect.core.structurizr", "architect.core.preview", "architect.core.config", "architect.core.prompts",
+                "architect.mcp_server"]
 
 
 @pytest.mark.parametrize("module", CORE_MODULES)
@@ -52,11 +53,10 @@ def test_dev_group_keeps_litellm_so_the_whole_suite_runs():
 # ---- расположение модулей после переноса в подпакеты (задача A2) ----
 
 def test_repository_root_is_found_from_every_module_that_needs_it():
-    from architect import config
-    from architect.core import gateway
+    from architect.core import config, gateway, prompts
     assert config.ROOT == REPO and gateway.ROOT == REPO
     assert gateway.DEFAULT_TERMS == REPO / "masking.local.yaml"
-    assert (config.PROMPTS_DIR / "validate.md").is_file()
+    assert (prompts.PROMPTS_DIR / "validate.md").is_file()
     assert (REPO / "architect.yaml").is_file() and config.DEFAULT_CONFIG == REPO / "architect.yaml"
 
 

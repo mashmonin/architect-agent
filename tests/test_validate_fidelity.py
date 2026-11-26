@@ -6,7 +6,7 @@ import pytest
 from architect.cli import app as cli
 from architect.cli import llm
 from architect.cli.agent import run_agent
-from architect.config import load_prompt
+from architect.core.prompts import load_prompt
 from architect.cli.llm import Function, Reply, ToolCall
 from architect.core.mcp_client import McpResult
 from architect.core.structurizr import structurizr_tools

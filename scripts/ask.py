@@ -4,7 +4,8 @@ import argparse
 import sys
 
 from architect.cli.agent import run_agent
-from architect.config import DEFAULT_CONFIG, load_config
+from architect.cli.config import load_config
+from architect.core.config import DEFAULT_CONFIG
 from architect.core.gateway import MaskingError, build_masker
 from architect.cli.llm import LLMError
 from architect.cli.router import FallbackChat, resolve_chain
