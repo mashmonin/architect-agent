@@ -1,7 +1,7 @@
 # 003 — Задачи
 
 ## A. Разделение на ядро / MCP / CLI
-- [ ] A1. Тест границ зависимостей (импорт `mcp_server` не тянет `litellm`/`llm`/`agent`) — сначала красный; extras в `pyproject.toml` (`[agent]`)
+- [x] A1. Тест границ зависимостей (импорт `mcp_server` не тянет `litellm`/`llm`/`agent`) — сначала красный; extras в `pyproject.toml` (`[agent]`)
 - [ ] A2. Механический перенос модулей в `core/`, `cli/`, заготовка `mcp_server/`; импорты и тесты обновлены, весь прежний набор зелёный
 - [ ] A3. Разделение конфига: core (`masking`, `mcp`) и cli (`default_model`, `api_base`, `routes`); `architect mcp` стартует без `default_model`
 

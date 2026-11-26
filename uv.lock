@@ -240,26 +240,37 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
-    { name = "litellm" },
     { name = "mcp" },
     { name = "pyyaml" },
 ]
 
+[package.optional-dependencies]
+agent = [
+    { name = "litellm" },
+]
+
 [package.dev-dependencies]
 dev = [
+    { name = "litellm" },
     { name = "pytest" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
-    { name = "litellm", specifier = ">=1.111.0" },
+    { name = "litellm", marker = "extra == 'agent'", specifier = ">=1.111.0" },
     { name = "mcp", specifier = ">=2.3.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
 ]
+provides-extras = ["agent"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.2.0" }]
+dev = [
+    { name = "litellm", specifier = ">=1.111.0" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0" },
+]
 
 [[package]]
 name = "async-timeout"
