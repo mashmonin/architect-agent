@@ -5,6 +5,13 @@ __pycache__/
 *.egg-info/
 masking.local.yaml
 
+# личные пути к проектам для просмотрщика диаграмм
+examples/viewer/docker-compose.override.yml
+
 # служебные файлы, которые создаёт ручная проверка в демонстрационном проекте
 examples/synthetic-project/.mcp.json
 examples/synthetic-project/.claude/
+
+# служебные файлы Structurizr, которые контейнер-просмотрщик создаёт в папках проектов
+**/structurizr/workspace.json
+**/structurizr/.structurizr/

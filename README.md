@@ -58,6 +58,17 @@ uv run architect increment "Добавить сервис уведомлений
 
 **Режим хоста.** Подключите MCP-сервер к Claude Code или Codex по примерам из [examples/host-mode](examples/host-mode). Команды станут слэш-командами `/mcp__architect__validate` и так далее (в Codex их нет: `architect prompt <команда>` печатает текст сценария).
 
+## Посмотреть диаграммы
+
+Агент работает с текстом DSL и схем не рисует. Чтобы увидеть их, поднимите один контейнер Structurizr на все проекты (нужен Docker):
+
+```
+cd examples/viewer
+docker compose up -d
+```
+
+Демонстрационный проект откроется на http://localhost:8083/workspace/1/diagrams. Свой проект подключается так: скопируйте `docker-compose.override.example.yml` в `docker-compose.override.yml` (git его игнорирует), впишите путь к папке с `workspace.dsl` и выполните `docker compose up -d` ещё раз. Проект получит номер из имени тома (`2-...` откроется на `/workspace/2/diagrams`). Страницы обновляются сами при правке файлов. Остановка: `docker compose down`. Подробности и ограничения: [specs/004-diagram-viewer](specs/004-diagram-viewer/spec.md), [ADR 0016](specs/decisions/0016-one-container-many-workspaces.md).
+
 ## Что уходит наружу
 
 - **В вашу LLM** уходит то, что агент прочитал из проекта. В автономном режиме перед этим идёт маскирование, в режиме хоста файлы читает сам хост.
@@ -82,6 +93,7 @@ src/architect/mcp_server/  режим хоста: `architect mcp`
 src/architect/cli/         автономный режим: агент, роутер моделей, адаптер прокси (нужен extra [agent])
 src/architect/prompts/   промпты команд (данные, а не код; лежат внутри пакета)
 src/architect/defaults/  встроенный конфиг по умолчанию (`architect init` кладёт его копию в текущую папку)
+examples/viewer/           docker compose: один Structurizr на несколько проектов (spec 004)
 specs/                     спецификации и журнал решений (ADR): проект ведётся по spec-driven development
 ```
 

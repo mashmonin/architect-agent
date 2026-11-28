@@ -1,0 +1,6 @@
+# Образец. Скопируйте в docker-compose.override.yml (он в .gitignore) и подставьте свои пути.
+# Имя папки внутри контейнера: число-название; число становится номером проекта (/workspace/2/...).
+services:
+  structurizr:
+    volumes:
+      - /абсолютный/путь/к/вашему/проекту/structurizr:/usr/local/structurizr/2-my-project

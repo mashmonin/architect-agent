@@ -1,0 +1,23 @@
+# Один контейнер Structurizr для просмотра диаграмм из нескольких проектов.
+#
+# Режим нескольких рабочих пространств (STRUCTURIZR_WORKSPACES=*): каждая подпапка в /usr/local/structurizr,
+# имя которой начинается с числа, становится отдельным проектом: /workspace/1, /workspace/2 и так далее.
+# Папки Structurizr сам не создаёт, их задают тома ниже.
+#
+# Запуск:   docker compose up -d        (из этой папки)
+# Открыть:  http://localhost:8083/workspace/1/diagrams
+# Остановка: docker compose down
+#
+# Здесь только демонстрационный проект. Свои проекты добавьте в docker-compose.override.yml
+# (образец: docker-compose.override.example.yml); этот файл git не отслеживает, там могут быть личные пути.
+services:
+  structurizr:
+    image: structurizr/structurizr
+    command: local
+    ports:
+      - "8083:8080"
+    environment:
+      STRUCTURIZR_WORKSPACES: "*"
+      STRUCTURIZR_AUTOREFRESHINTERVAL: "2000"   # страница сама обновляется при правке файлов
+    volumes:
+      - ../synthetic-project/structurizr:/usr/local/structurizr/1-synthetic

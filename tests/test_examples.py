@@ -1,5 +1,6 @@
 """Демонстрационный проект и чек-лист ручной проверки (spec 003, B7/D3)."""
 import re
+import subprocess
 from pathlib import Path
 
 from architect.core.config import load_project_config
@@ -86,10 +87,13 @@ def test_generated_files_of_the_manual_check_are_gitignored():
 # ---- примеры вымышленные ----
 
 def test_examples_and_docs_contain_no_real_project_names():
+    # только то, что попадёт в репозиторий: личные файлы из .gitignore (.mcp.json, docker-compose.override.yml) не проверяем
+    names = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "examples", "docs"],
+                           cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
     offenders = []
-    for root in (REPO / "examples", REPO / "docs"):
-        for path in root.rglob("*"):
-            if path.is_file():
-                text = path.read_text(encoding="utf-8", errors="replace").lower()
-                offenders += [f"{path.relative_to(REPO)}: {word}" for word in FORBIDDEN if word in text]
+    for name in names:
+        path = REPO / name
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="replace").lower()
+            offenders += [f"{name}: {word}" for word in FORBIDDEN if word in text]
     assert not offenders, offenders
