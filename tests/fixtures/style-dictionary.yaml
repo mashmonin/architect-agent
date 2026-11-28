@@ -1,0 +1,13 @@
+# Фиксированная копия словаря для модульных тестов: правка настоящего словаря их не ломает (spec 005).
+kind:
+  Person:   {applies: person, style: {shape: Person, background: "#111111", color: "#ffffff"}}
+  Service:  {applies: container, style: {shape: RoundedBox, background: "#222222", color: "#ffffff"}}
+  Store:    {applies: container, style: {shape: Cylinder, background: "#333333", color: "#ffffff"}}
+status:
+  Fresh:
+    element: {border: solid, stroke: "#00aa00", strokeWidth: 5}
+    relationship: {color: "#00aa00", thickness: 3}
+  Done:
+    element: {border: solid, stroke: "#0000aa", strokeWidth: 5}
+    relationship: {color: "#0000aa", thickness: 3}
+builtin: [Element, Relationship, Container]

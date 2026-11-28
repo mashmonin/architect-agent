@@ -1,0 +1,28 @@
+# Словарь стилей схем Structurizr: единственный источник правды (spec 005, ADR 0017).
+# Из него рендерится styles.dsl (`architect styles init`), по нему проверяются модели и собирается список тегов для промпта.
+# Правьте под себя: меняйте цвета, добавляйте виды контейнеров. Цвета в кавычках: без них «#» начинает YAML-комментарий.
+
+# Вид элемента. applies: к какому элементу относится тег (person, softwareSystem, container).
+# У person и softwareSystem Structurizr ставит теги Person и Software System сам; у каждого container должен быть один из своих тегов вида.
+kind:
+  Person:          {applies: person,         style: {shape: Person,      background: "#1168bd", color: "#ffffff"}}
+  Software System: {applies: softwareSystem, style: {background: "#1168bd", color: "#ffffff"}}
+  Frontend:        {applies: container,      style: {shape: WebBrowser,  background: "#438dd5", color: "#ffffff"}}
+  Backend:         {applies: container,      style: {shape: RoundedBox,  background: "#438dd5", color: "#ffffff"}}
+  Database:        {applies: container,      style: {shape: Cylinder,    background: "#438dd5", color: "#ffffff"}}
+  Infrastructure:  {applies: container,      style: {shape: RoundedBox,  background: "#85bbf0", color: "#000000"}}
+
+# Статус: не больше одного на элемент и на связь. Обводка у элементов, цвет и толщина линии у связей.
+status:
+  New:
+    element:      {border: solid, stroke: "#2EA44F", strokeWidth: 5}
+    relationship: {color: "#2EA44F", thickness: 3}
+  Changed:
+    element:      {border: solid, stroke: "#F39C12", strokeWidth: 5}
+    relationship: {color: "#F39C12", thickness: 3}
+  Approved:
+    element:      {border: solid, stroke: "#2980B9", strokeWidth: 5}
+    relationship: {color: "#2980B9", thickness: 3}
+
+# Теги, которые Structurizr ставит сам: разрешены без проверки.
+builtin: [Element, Relationship, Container, Component, Deployment Node, Infrastructure Node, Software System Instance, Container Instance]
