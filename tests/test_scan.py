@@ -24,7 +24,7 @@ def masker():
 def project(tmp_path):
     (tmp_path / "model.dsl").write_text(DSL, encoding="utf-8")
     (tmp_path / "notes.md").write_text("чисто\n", encoding="utf-8")
-    (tmp_path / "logo.png").write_bytes(b"\x89PNG")
+    (tmp_path / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00")
     return tmp_path
 
 
@@ -245,7 +245,7 @@ def with_dependencies(tmp_path):
 def test_dependency_and_build_folders_are_skipped_and_named(tmp_path):
     report = scan_target(with_dependencies(tmp_path), masker())
     assert [f.path for f in report.findings] == ["src/a.env"]
-    assert report.files_scanned == 2                      # src и builder: совпадение только по имени целиком
+    assert report.files_scanned == 3                      # src, builder и файл notes/build: пропускаются только каталоги с точным именем
     note = next(n for n in report.not_checked if "зависимостей" in n)
     for folder in (".venv", "build", "web/node_modules"):
         assert folder in note

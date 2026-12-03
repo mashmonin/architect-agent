@@ -4,6 +4,8 @@
 никогда: только файл, строка и вид находки. Это best-effort, не гарантия.
 """
 import argparse
+import os
+import stat
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -12,12 +14,14 @@ from pathlib import Path
 from architect.core.config import ConfigError, CoreConfig, default_config_path, load_core_config
 from architect.core.gateway import ALL_CATEGORIES, Masker, MaskingError, build_masker, find, is_code_file
 from architect.core.tools import Tool, ToolError, ToolResult
-from architect.core.preview import collect_files
+from architect.core.preview import MAX_FILE_BYTES
 
 EXIT_CLEAN, EXIT_FOUND, EXIT_ERROR = 0, 1, 2
-# чужой и собранный код: засоряет отчёт; по умолчанию не просматривается (spec 008, ADR 0020)
+# чужой и собранный код, служебные кэши: засоряют отчёт; по умолчанию не просматриваются (spec 008, 009)
 DEPENDENCY_DIRS = frozenset({"node_modules", ".git", ".venv", "venv", "vendor", "target", "build", "dist", ".gradle",
-                             "__pycache__"})
+                             "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
+# исход для каждого файла (spec 009): прочитан или пропущен с причиной
+READ, BINARY, TOO_BIG, OUTSIDE_LINK, UNREADABLE = "прочитан", "двоичный", "слишком большой", "ссылка наружу", "не прочитан"
 MAX_SKIPPED_SHOWN = 10
 
 
@@ -36,6 +40,7 @@ class Finding:
 class ScanReport:
     files_scanned: int = 0
     findings: list = field(default_factory=list)
+    files: list = field(default_factory=list)        # [(путь, исход)] — всё, что встретилось, кроме пропущенных каталогов
     not_checked: list = field(default_factory=list)  # что сканирование НЕ проверяло — «чисто» без этого вводит в заблуждение
 
     @property
@@ -44,9 +49,10 @@ class ScanReport:
 
 
 def scan_target(target, masker, root=None, include_deps=False) -> ScanReport:
-    """Просканировать файл или папку. root — корень проекта: цель обязана лежать внутри (для MCP-сервера).
+    """Просканировать файл или папку: все текстовые файлы, независимо от расширения.
 
-    include_deps — заходить и в каталоги зависимостей и сборки (DEPENDENCY_DIRS).
+    root — корень проекта: цель обязана лежать внутри (для MCP-сервера).
+    include_deps — заходить и в каталоги зависимостей, сборки и кэшей (DEPENDENCY_DIRS).
     """
     target = Path(target)
     if root is not None:
@@ -54,22 +60,65 @@ def scan_target(target, masker, root=None, include_deps=False) -> ScanReport:
         target = (root / target).resolve()  # абсолютный путь вне root тоже окажется вне
         if not target.is_relative_to(root):
             raise ScanError(f"путь вне директории проекта: {target.name}")
-    skipped = []
-    try:
-        files = collect_files(target, frozenset() if include_deps else DEPENDENCY_DIRS, skipped)
-    except FileNotFoundError:
-        raise ScanError(f"не найден: {target.name}") from None
+    if not target.exists():
+        raise ScanError(f"не найден: {target.name}")
     base = target if target.is_dir() else target.parent
 
-    findings = []
-    for path in files:
-        text = path.read_text(encoding="utf-8", errors="replace")
-        dsl = path.suffix.lower() == ".dsl"
+    findings, files, skipped = [], [], []
+    for path, outcome, text in _walk(target, frozenset() if include_deps else DEPENDENCY_DIRS, skipped):
         rel = str(path.relative_to(base)) if path.is_relative_to(base) else path.name
+        files.append((rel, outcome))
+        if outcome != READ:
+            continue
+        dsl = path.suffix.lower() == ".dsl"
         for match in find(text, masker.categories, masker.terms, dsl, code=is_code_file(path)):
             findings.append(Finding(rel, text.count("\n", 0, match.start) + 1, match.kind))
     findings.sort(key=lambda f: (f.path, f.line, f.kind))
-    return ScanReport(len(files), findings, _not_checked(masker, sorted(skipped)))
+    read = sum(outcome == READ for _, outcome in files)
+    return ScanReport(read, findings, sorted(files), _not_checked(masker, sorted(str(p.relative_to(base)) for p in skipped)))
+
+
+def _walk(target, skip_dirs, skipped):
+    """(путь, исход, текст или None) для всего внутри цели. Пропущенные по имени каталоги складываются в skipped.
+
+    Названное целью явно читается, даже если это ссылка или каталог из skip_dirs.
+    """
+    if not target.is_dir():
+        yield (target, *_read(target))
+        return
+    inside = target.resolve()
+    errors = []  # каталоги, в которые не пустили: os.walk иначе молчит о них
+    for folder, dirs, names in os.walk(target, onerror=errors.append):
+        folder = Path(folder)
+        skipped.extend(folder / d for d in dirs if d in skip_dirs)
+        dirs[:] = sorted(d for d in dirs if d not in skip_dirs)
+        for path in (folder / d for d in dirs):
+            # по ссылкам на каталоги не ходим: внутреннее и так будет просмотрено, а внешнее надо назвать
+            if path.is_symlink() and not path.resolve().is_relative_to(inside):
+                yield path, OUTSIDE_LINK, None
+        for path in (folder / name for name in sorted(names)):
+            if path.is_symlink() and not path.resolve().is_relative_to(inside):
+                yield path, OUTSIDE_LINK, None
+            else:
+                yield (path, *_read(path))
+    for error in errors:
+        yield Path(error.filename), UNREADABLE, None
+
+
+def _read(path):
+    """(исход, текст или None)."""
+    try:
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            return UNREADABLE, None  # именованный канал и подобное: чтение могло бы зависнуть
+        if info.st_size > MAX_FILE_BYTES:
+            return TOO_BIG, None
+        data = path.read_bytes()
+    except OSError:
+        return UNREADABLE, None
+    if b"\0" in data:
+        return BINARY, None
+    return READ, data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _not_checked(masker, skipped=()):
@@ -78,7 +127,7 @@ def _not_checked(masker, skipped=()):
         shown = ", ".join(skipped[:MAX_SKIPPED_SHOWN])
         if len(skipped) > MAX_SKIPPED_SHOWN:
             shown += f" и ещё {len(skipped) - MAX_SKIPPED_SHOWN}"
-        notes.append(f"каталоги зависимостей и сборки: {shown} (просмотреть: --include-deps или указать каталог целью)")
+        notes.append(f"каталоги зависимостей, сборки и кэшей: {shown} (просмотреть: --include-deps или указать каталог целью)")
     off = sorted(ALL_CATEGORIES - masker.categories)
     if off:
         notes.append("категории, отключённые в конфиге: " + ", ".join(off))
