@@ -54,6 +54,7 @@ def test_real_config_is_valid():
 def test_real_prompts_exist_and_are_project_independent(command):
     text = load_prompt(command)
     assert text.strip()
+    text = text.replace("/usr/local/structurizr/", "")  # путь внутри контейнера просмотрщика, не проект (spec 004)
     assert not re.search(r"[\w-]+/structurizr/", text), "в промпте жёстко задан путь проекта"   # путь считается от --project
 
 

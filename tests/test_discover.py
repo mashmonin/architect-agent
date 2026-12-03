@@ -3,7 +3,7 @@ import pytest
 
 from architect.cli.config import load_config
 from architect.core import prompts, styles
-from architect.core.config import ConfigError
+from architect.core.config import PACKAGE_DIR, ConfigError
 
 
 def test_discover_is_a_host_only_command():
@@ -35,6 +35,23 @@ def test_discover_prompt_keeps_the_safety_rules():
                  "`scan` с параметром `path` = `.`", "Не додумывай",
                  "`validate` с параметром `path` = `structurizr/workspace.dsl`"):
         assert kept in text
+
+
+def test_discover_report_tells_how_to_open_the_diagrams():
+    text = prompts.load_prompt("discover")
+    for kept in ("## Как посмотреть диаграммы", "docker-compose.override.yml", "docker compose up -d",
+                 "/workspace/<номер>/diagrams", "Сами настройки просмотрщика не изменяй"):
+        assert kept in text
+    example = (PACKAGE_DIR.parents[1] / "examples/viewer/docker-compose.yml").read_text(encoding="utf-8")
+    assert "8083:" in example   # порт в подсказке совпадает с настоящим просмотрщиком
+
+
+def test_discover_requires_evidence_and_a_self_check():
+    text = prompts.load_prompt("discover")
+    for kept in ("Это относится и к каждой связи", "Наличие кода не доказывает", "спроси именно о существовании",
+                 "**Самопроверка (обязательна).**", "Подтверждение (что там сказано, без секретов)"):
+        assert kept in text
+    assert "mainSystem.web" not in text   # образец не должен подсказывать, что у проекта есть веб-интерфейс
 
 
 def test_routes_do_not_accept_host_only_commands(tmp_path):
