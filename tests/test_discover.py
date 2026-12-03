@@ -54,6 +54,14 @@ def test_discover_requires_evidence_and_a_self_check():
     assert "mainSystem.web" not in text   # образец не должен подсказывать, что у проекта есть веб-интерфейс
 
 
+def test_discover_reads_delivery_first_then_code_then_docs():
+    text = prompts.load_prompt("discover")
+    order = [text.index(mark) for mark in ("**Скелет — из CI/CD и IaC.**", "**Код — точечно.**",
+                                           "**Документация — про людей и назначение.**", "Определи:")]
+    assert order == sorted(order)
+    assert "Если CI/CD и IaC нет" in text
+
+
 def test_routes_do_not_accept_host_only_commands(tmp_path):
     path = tmp_path / "architect.yaml"
     path.write_text("default_model: m\nroutes:\n  discover:\n    model: x\n", encoding="utf-8")
