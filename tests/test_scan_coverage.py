@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from architect.core.gateway import Masker
+from architect.core.gateway import Masker, Terms
 from architect.core.preview import MAX_FILE_BYTES
 from architect.core.scan import BINARY, OUTSIDE_LINK, READ, TOO_BIG, UNREADABLE, format_report, scan_target
 
@@ -126,3 +126,45 @@ def test_a_single_file_target_follows_the_same_rules(tmp_path):
     link = tmp_path / "named.env"                           # ссылку, названную целью явно, читаем
     link.symlink_to(tmp_path / "Dockerfile")
     assert outcomes(scan(link)) == {"named.env": READ}
+
+
+# ---- lock-файлы: только секреты ----
+
+NOISE = ('"resolved": "https://registry.example.org/a/-/a-1.0.0.tgz",\n'
+         "author = ivan@zorblax.example host 10.0.0.5 db.corp.internal Zorblax\n")
+LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "Cargo.lock", "web/Package-Lock.json"]
+
+
+def everything(target):
+    report = scan_target(target, Masker(terms=Terms(names=["Zorblax"])))
+    assert SECRET not in format_report(report)
+    return report
+
+
+@pytest.mark.parametrize("name", LOCKS)
+def test_addresses_and_names_in_a_lock_file_are_not_reported(tmp_path, name):
+    write(tmp_path, name, NOISE)
+    report = everything(tmp_path)
+    assert report.findings == [] and outcomes(report) == {name: READ}
+
+
+@pytest.mark.parametrize("line", [
+    f'"resolved": "https://ci:{SECRET}@registry.example.org/a.tgz"',
+    f'"resolved": "https://registry.example.org/a.tgz?access_token={SECRET}"',
+    f"//registry.example.org/:_authToken={SECRET}",
+])
+@pytest.mark.parametrize("name", ["package-lock.json", "yarn.lock"])
+def test_a_secret_in_a_lock_file_is_still_reported(tmp_path, name, line):
+    write(tmp_path, name, NOISE + line + "\n")
+    assert [(f.kind, f.line) for f in everything(tmp_path).findings] == [("SECRET", 3)]
+
+
+@pytest.mark.parametrize("name", ["package.json", "lock.json", "unlock.txt", "app.lock.yaml"])
+def test_ordinary_files_with_similar_names_are_searched_fully(tmp_path, name):
+    write(tmp_path, name, NOISE)
+    assert {"URL", "EMAIL", "NAME"} <= {f.kind for f in everything(tmp_path).findings}
+
+
+def test_switched_off_secrets_stay_off_in_lock_files(tmp_path):
+    write(tmp_path, "yarn.lock", NOISE + LINE)
+    assert scan_target(tmp_path, Masker({"infrastructure"})).findings == []

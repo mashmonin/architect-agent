@@ -22,6 +22,8 @@ DEPENDENCY_DIRS = frozenset({"node_modules", ".git", ".venv", "venv", "vendor", 
                              "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
 # исход для каждого файла (spec 009): прочитан или пропущен с причиной
 READ, BINARY, TOO_BIG, OUTSIDE_LINK, UNREADABLE = "прочитан", "двоичный", "слишком большой", "ссылка наружу", "не прочитан"
+# lock-файлы пишет менеджер пакетов: в них сотни адресов реестров, поэтому там ищутся только секреты (spec 009)
+LOCK_NAMES = frozenset({"package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml"})
 MAX_SKIPPED_SHOWN = 10
 
 
@@ -71,11 +73,19 @@ def scan_target(target, masker, root=None, include_deps=False) -> ScanReport:
         if outcome != READ:
             continue
         dsl = path.suffix.lower() == ".dsl"
-        for match in find(text, masker.categories, masker.terms, dsl, code=is_code_file(path)):
+        categories, terms = masker.categories, masker.terms
+        if is_lock_file(path):
+            categories, terms = categories & {"secrets"}, None
+        for match in find(text, categories, terms, dsl, code=is_code_file(path)):
             findings.append(Finding(rel, text.count("\n", 0, match.start) + 1, match.kind))
     findings.sort(key=lambda f: (f.path, f.line, f.kind))
     read = sum(outcome == READ for _, outcome in files)
     return ScanReport(read, findings, sorted(files), _not_checked(masker, sorted(str(p.relative_to(base)) for p in skipped)))
+
+
+def is_lock_file(path) -> bool:
+    name = Path(path).name.lower()
+    return name in LOCK_NAMES or name.endswith(".lock")
 
 
 def _walk(target, skip_dirs, skipped):
