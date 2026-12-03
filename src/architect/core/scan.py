@@ -44,6 +44,7 @@ class ScanReport:
     findings: list = field(default_factory=list)
     files: list = field(default_factory=list)        # [(путь, исход)] — всё, что встретилось, кроме пропущенных каталогов
     not_checked: list = field(default_factory=list)  # что сканирование НЕ проверяло — «чисто» без этого вводит в заблуждение
+    skipped_dirs: list = field(default_factory=list)
 
     @property
     def has_secrets(self):
@@ -80,7 +81,9 @@ def scan_target(target, masker, root=None, include_deps=False) -> ScanReport:
             findings.append(Finding(rel, text.count("\n", 0, match.start) + 1, match.kind))
     findings.sort(key=lambda f: (f.path, f.line, f.kind))
     read = sum(outcome == READ for _, outcome in files)
-    return ScanReport(read, findings, sorted(files), _not_checked(masker, sorted(str(p.relative_to(base)) for p in skipped)))
+    files.sort()
+    skipped = sorted(str(p.relative_to(base)) for p in skipped)
+    return ScanReport(read, findings, files, _not_checked(masker, files, skipped), skipped)
 
 
 def is_lock_file(path) -> bool:
@@ -131,13 +134,32 @@ def _read(path):
     return READ, data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _not_checked(masker, skipped=()):
+def _printable(path):
+    """Имя файла не должно дорисовывать строки отчёта: его читают человек и модель."""
+    return "".join(ch if ch.isprintable() else "?" for ch in path)
+
+
+def _some(paths):
+    shown = ", ".join(_printable(p) for p in paths[:MAX_SKIPPED_SHOWN])
+    return shown + (f" и ещё {len(paths) - MAX_SKIPPED_SHOWN}" if len(paths) > MAX_SKIPPED_SHOWN else "")
+
+
+def _not_checked(masker, files=(), skipped=()):
     notes = []
     if skipped:
-        shown = ", ".join(skipped[:MAX_SKIPPED_SHOWN])
-        if len(skipped) > MAX_SKIPPED_SHOWN:
-            shown += f" и ещё {len(skipped) - MAX_SKIPPED_SHOWN}"
-        notes.append(f"каталоги зависимостей, сборки и кэшей: {shown} (просмотреть: --include-deps или указать каталог целью)")
+        notes.append(f"каталоги зависимостей, сборки и кэшей: {_some(skipped)} "
+                     "(просмотреть: --include-deps или указать каталог целью)")
+    binary = sum(outcome == BINARY for _, outcome in files)
+    if binary:
+        notes.append(f"двоичные файлы: {binary}")
+    for wanted, title in ((TOO_BIG, f"слишком большие (больше {MAX_FILE_BYTES // 1_000_000} МБ)"),
+                          (OUTSIDE_LINK, "ссылки, ведущие за пределы цели"), (UNREADABLE, "не удалось прочитать")):
+        paths = [path for path, outcome in files if outcome == wanted]
+        if paths:
+            notes.append(f"{title}: {len(paths)} — {_some(paths)}")
+    locks = [path for path, outcome in files if outcome == READ and is_lock_file(path)]
+    if locks:
+        notes.append(f"lock-файлы, где искались только секреты: {len(locks)} — {_some(locks)}")
     off = sorted(ALL_CATEGORIES - masker.categories)
     if off:
         notes.append("категории, отключённые в конфиге: " + ", ".join(off))
@@ -159,7 +181,7 @@ def format_report(report: ScanReport, strict=False) -> str:
         lines.append(f"Найдено вхождений: {len(report.findings)} (файлов: {len(by_file)})")
         for path, kinds in by_file.items():
             lines.append("")
-            lines.append(path)
+            lines.append(_printable(path))
             for kind, numbers in sorted(kinds.items()):
                 shown = ", ".join(str(n) for n in sorted(set(numbers)))
                 lines.append(f"  {kind:<7} ×{len(numbers)}  строки: {shown}")
@@ -173,6 +195,13 @@ def format_report(report: ScanReport, strict=False) -> str:
         lines += ["", "Не проверялись:"] + [f"  - {note}" for note in report.not_checked]
     lines += ["", "Это best-effort, не гарантия: значения вне шаблонов и словаря не находятся."]
     return "\n".join(lines)
+
+
+def format_files(report: ScanReport) -> str:
+    """Полный список: что стало с каждым файлом. Только названия."""
+    rows = [(path, "только секреты" if outcome == READ and is_lock_file(path) else outcome) for path, outcome in report.files]
+    rows += [(folder + "/", "каталог пропущен") for folder in report.skipped_dirs]
+    return "\n".join(["Файлы:"] + [f"  {outcome:<16}  {_printable(path)}" for path, outcome in sorted(rows)])
 
 
 def _run_scan_tool(project, args, masker):
@@ -190,8 +219,8 @@ SCAN = Tool(
             "name": "scan",
             "description": "Найти чувствительные данные (секреты, email, телефоны, IP, URL, названия и ФИО из словаря) "
                            "в файлах проекта. Возвращает только файл, строку и вид находки, сами значения не показывает. "
-                           "Используй перед чтением файлов проекта, чтобы не подключать секреты к агенту. Каталоги "
-                           "зависимостей и сборки пропускаются, пока не указаны целью. «Чисто» — не "
+                           "Используй перед чтением файлов проекта, чтобы не подключать секреты к агенту. Читаются все "
+                           "текстовые файлы; каталоги зависимостей, сборки и кэшей пропускаются, пока не указаны целью. «Чисто» — не "
                            "гарантия: в конце отчёта перечислено, что не проверялись (например, словарь пуст).",
             "parameters": {
                 "type": "object",
@@ -212,7 +241,9 @@ def main(argv=None) -> int:
     parser.add_argument("--config", default=None, help="architect.yaml (секция masking); по умолчанию — общий конфиг, если он есть")
     parser.add_argument("--strict", action="store_true", help="считать ошибкой любые находки, а не только секреты")
     parser.add_argument("--include-deps", action="store_true",
-                        help="просматривать и каталоги зависимостей и сборки (node_modules, build, dist и подобные)")
+                        help="просматривать и каталоги зависимостей, сборки и кэшей (node_modules, build, dist и подобные)")
+    parser.add_argument("--list-files", action="store_true",
+                        help="после отчёта перечислить все файлы: прочитан или пропущен и почему")
     args = parser.parse_args(argv)
     try:
         default = default_config_path()
@@ -224,4 +255,6 @@ def main(argv=None) -> int:
         print(f"Ошибка: {e}", file=sys.stderr)
         return EXIT_ERROR
     print(format_report(report, args.strict))
+    if args.list_files:
+        print("\n" + format_files(report))
     return EXIT_FOUND if report.has_secrets or (args.strict and report.findings) else EXIT_CLEAN
