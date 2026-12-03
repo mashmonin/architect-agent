@@ -145,3 +145,32 @@ def test_a_constant_that_is_just_the_name_of_a_secret_kind_is_not_a_secret():
     assert found('integrationAuthTypePassword = "password"') == []
     assert found('AuthTypeToken = "token"') == []
     assert found('kind = "api_key", secret = "Sup3rS3cretX"') == [("SECRET", "Sup3rS3cretX")]   # а настоящее значение рядом находится
+
+
+# ---- имя пакета — не хост (spec 009: ложная тревога в build.gradle) ----
+
+@pytest.mark.parametrize("text", [
+    "def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()",
+    "import com.sun.internal.misc.Unsafe;",
+    "package com.example.internal",
+    "import org.springframework.core.internal.*;",
+    "import io.netty.util.internal.StringUtil;",
+    "scala.reflect.internal.util.Position",
+])
+def test_a_package_name_is_not_a_host(text):
+    assert found(text) == [], text
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("db.internal", "db.internal"),
+    ("auth-service.svc.internal", "auth-service.svc.internal"),
+    ("see db.corp.", "db.corp"),
+    ("nexus.corp:8081", "nexus.corp"),
+    ("git.company.local/repo", "git.company.local"),
+    ("vault.corp.company.ru", "vault.corp"),                      # обычный адрес компании: после .corp идут ещё части
+    ("api.internal.zorblax.example", "api.internal"),
+    ("com.internal", "com.internal"),                             # две части — это не пакет
+    ("db.internal.Далее по тексту", "db.internal"),
+])
+def test_real_internal_hosts_are_still_found(text, expected):
+    assert found(text) == [("HOST", expected)]

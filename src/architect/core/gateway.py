@@ -315,6 +315,16 @@ _SECRET_PATTERNS = [
 _URL = re.compile(r"(?i)(?:\bjdbc:)?\b[a-z][a-z0-9+.-]{1,15}://[^\s\"'<>)\]]+")
 _HOST = re.compile(r"(?i)(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:local|internal|corp|lan|intra)\b"
                    r"(?!\.(?:ya?ml|json|toml|md|txt|py|dsl|conf|cfg|ini|env|log|lock|sh|xml|html?|example)\b)")
+# имя пакета в коде (org.gradle.internal.os.OperatingSystem) — не хост: корень пакета и три части и больше,
+# либо продолжение до имени класса. Проверяется после совпадения, чтобы время оставалось линейным
+_PACKAGE_ROOT = re.compile(r"(?:org|com|java|javax|jdk|sun|kotlin|android)\.[^.]+\.")
+_CLASS_AHEAD = re.compile(r"(?:\.[a-z_]\w*)*\.[A-Z][a-z]")
+
+
+def _is_package_name(text, m):
+    return _PACKAGE_ROOT.match(m.group()) is not None or _CLASS_AHEAD.match(text, m.end()) is not None
+
+
 _IP = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)")
 
 # ---- персональные данные ----
@@ -342,7 +352,8 @@ def _candidates(text, code=False, dsl=False):
     for m in _URL.finditer(text):
         yield Match("URL", *m.span())
     for m in _HOST.finditer(text):
-        yield Match("HOST", *m.span())
+        if not _is_package_name(text, m):
+            yield Match("HOST", *m.span())
     for m in _IP.finditer(text):
         if _is_public_ip(m.group()):
             yield Match("IP", *m.span())

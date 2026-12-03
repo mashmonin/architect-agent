@@ -19,6 +19,7 @@ SIZE, LIMIT_SECONDS = 100_000, 5
     ("", "--password "), ("", "password=a "), ("", "password: |\n"), ("", "authorization:basic "),
     ("", "-----BEGIN PRIVATE KEY-----\n"), ("", "-----BEGIN "), ("", "password=\n"), ("password:", " \n"),
     ("", "machine "), ("machine", " \n"), ("", "machine a login b password c "), ("machine ", "a"),
+    ("", "a.internal."), ("org.", "a.internal.b."), ("x.corp", ".a"),
 ])
 def test_repetitive_text_is_processed_quickly(prefix, unit):
     text = prefix + unit * (SIZE // len(unit))
