@@ -6,6 +6,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from architect.core.tools import Tool, ToolError, ToolResult
+
 ARCH_DIR = "structurizr"
 MARKER = "// architect: discover"  # первая строка каждого .dsl, созданного discover
 
@@ -192,4 +194,29 @@ def _emptied(project, removed) -> list[str]:
             gone.add(folder)
             emptied.append(folder)
     return emptied
+
+
+# ---- инструмент MCP-сервера ----
+
+def _run_clean_list(project, args, masker):
+    try:
+        return ToolResult(report(project))
+    except CleanError as e:
+        raise ToolError(f"{e}. Список не составлен: ничего не удаляй") from None
+
+
+CLEAN_LIST = Tool(
+    spec={
+        "type": "function",
+        "function": {
+            "name": "clean_list",
+            "description": "Показать, что в папке structurizr/ в корне проекта создано агентом: файлы с меткой, без метки "
+                           "и остающиеся, и можно ли вернуть каждый из git. Только читает: ничего не удаляет и не изменяет, "
+                           "содержимое файлов не выводит, наружу ничего не отправляет. Удаляй только после подтверждения "
+                           "пользователя и только перечисленные здесь файлы; без метки — по отдельному подтверждению.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    run=_run_clean_list,
+)
 

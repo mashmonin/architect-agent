@@ -12,14 +12,14 @@ from mcp_helpers import PATH, REAL, MODEL, serve
 
 # ---- набор инструментов ----
 
-def test_exposes_exactly_the_five_tools_and_no_read_file(env):
+def test_exposes_exactly_these_tools_and_no_read_file(env):
     with serve(env) as s:
-        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "validate", "inspect"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list", "validate", "inspect"}
 
 
 def test_no_remote_flag_hides_validate_and_inspect_and_never_starts_the_remote(env):
     with serve(env, "--no-remote") as s:
-        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list"}
         s.call("read_dsl", PATH)
     assert env.received() == [] and not env.record.exists()
 
@@ -141,6 +141,27 @@ def test_scan_path_defaults_to_the_project_and_is_sandboxed(env):
         assert "Просмотрено файлов" in s.call("scan", {}).text
         outside = s.call("scan", {"path": ".."})
         assert outside.is_error and "вне директории" in outside.text
+
+
+# ---- clean_list ----
+
+def test_clean_list_shows_files_and_removes_nothing(env):
+    before = sorted(env.project.rglob("*"))
+    with serve(env, "--no-remote") as s:
+        result = s.call("clean_list", {})
+    assert not result.is_error and "structurizr/domains/model.dsl" in result.text and "Без метки" in result.text
+    for value in REAL:
+        assert value not in result.text
+    assert sorted(env.project.rglob("*")) == before and env.received() == []
+
+
+def test_clean_list_refusal_is_a_tool_error_and_the_server_survives(env):
+    (env.project / "structurizr").rename(env.project / "elsewhere")
+    (env.project / "structurizr").symlink_to(env.project / "elsewhere", target_is_directory=True)
+    with serve(env) as s:
+        result = s.call("clean_list", {})
+        assert result.is_error and "ничего не удаляй" in result.text
+        assert not s.call("scan", {}).is_error
 
 
 # ---- запуск ----

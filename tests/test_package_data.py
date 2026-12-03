@@ -160,6 +160,6 @@ def test_installed_package_works_from_a_foreign_folder(installed):
 def test_installed_mcp_server_serves_tools_and_prompts(installed):
     from architect.core.mcp_client import McpSession
     with McpSession(str(installed.bin), ["mcp", "--project", str(installed.folder), "--no-remote"], timeout=60) as host:
-        assert set(host.tool_names) == {"read_dsl", "read_structure", "scan"}
+        assert set(host.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list"}
         assert {p.name for p in host.prompts} == {"analyze", "requirements", "increment", "discover"}
         assert "Structurizr" in host.get_prompt("analyze")
