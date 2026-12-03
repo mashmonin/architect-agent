@@ -6,6 +6,7 @@ find() возвращает позиции чувствительных фраг
 Это best-effort: шаблоны находят типовые форматы, но не дают гарантии.
 Названия систем и ФИО шаблонами не найти — для них словарь masking.local.yaml (класс Terms).
 """
+import base64
 import bisect
 import re
 from dataclasses import dataclass
@@ -148,6 +149,81 @@ def _block_matches(text):
             yield Match("SECRET", first, last)
 
 
+# ---- особые записи (spec 008, группа C) ----
+# значение по умолчанию: ${ИМЯ:значение}, ${ИМЯ:-значение}; :? и :+ — сообщение и замена, не значение
+_DEFAULT = r"\$\{(?P<name>[\w.-]+):(?:[-=]|(?![-=?+]))(?P<v>[^}\s$<{][^}\s]*)\}"
+_NAMED_DEFAULT = re.compile(_DEFAULT)
+_KEYED_DEFAULT = re.compile(rf"(?i)(?<![\w.-]){_SENSITIVE_KEY}[\"']?[ \t]*[:=][ \t]*[\"']?{_DEFAULT}")
+_SUBSTRING = re.compile(r"\d{1,2}(?::\d{1,3})?")                              # ${TOKEN:0:8}
+_XML = re.compile(r"<(?P<tag>[A-Za-z_][\w.:-]*)(?:[ \t][^<>\n]*)?>[ \t]*(?P<v>[^<>\n]*[^<>\s])[ \t]*</(?P=tag)>")
+_FLAG = re.compile(rf"""(?i)(?<![\w-])--(?P<key>{_SENSITIVE_KEY})[ \t]+"""
+                   rf"""(?:"(?P<dq>[^"\n]+)"|'(?P<sq>[^'\n]+)'|(?P<plain>[^\s"'<$-][^\s"']*))""")
+_NOT_AFTER_FLAG = ("/", "./", "../", "~", "id=")                                # путь к файлу; docker --secret id=…
+_CURL = re.compile(r"""\bcurl\b(?:\\\r?\n|[^\n|])*?(?<!\S)(?:-[A-Za-z]*u[ \t]*|--user(?:[ \t]+|=))"""
+                   r"""(?:"[^"\s:]+:(?P<dq>[^"\n$<{][^"\n]*)"|'[^'\s:]+:(?P<sq>[^'\n$<{][^'\n]*)'"""
+                   r"""|[^\s:"']+:(?P<plain>[^\s"'$<{][^\s"']*))""")
+_BASIC = re.compile(r"""(?i)\bAuthorization["']?[ \t]*[:=][ \t]*["']?Basic[ \t]+(?P<v>[A-Za-z0-9+/]{8,}={0,2})""")
+
+
+_AFTER_VALUE = ".,:;)`"                                                          # знаки текста и разметки после значения
+_PLACEHOLDER_WORD = re.compile(r"[А-Яа-яЁё]+")                                  # русское слово на месте пароля — подсказка из документации
+
+
+def _is_placeholder_word(value):
+    return _PLACEHOLDER_WORD.fullmatch(value.rstrip(_AFTER_VALUE)) is not None
+
+
+def _is_sensitive_name(name):
+    return re.fullmatch(_SENSITIVE_KEY, name, re.I) is not None
+
+
+def _is_default_literal(value):
+    return value.lower() not in _NOT_A_VALUE and not _SUBSTRING.fullmatch(value)
+
+
+def _is_flag_value(m):
+    """Значение после «--password »: переменные, пути, названия аргументов и обычные слова отбрасываются."""
+    if m.group("plain") is None:
+        return _is_literal(m.group("key"), m.group("dq") or m.group("sq"), None, False)
+    value = m.group("plain").rstrip(_AFTER_VALUE)
+    if value.isalpha() or value.startswith(_NOT_AFTER_FLAG) or _ENV_NAME.fullmatch(value):
+        return False  # «--password is required», --token TOKEN_FILE: в прозе и справке за флагом идёт слово
+    return _is_literal(m.group("key"), None, value, False)
+
+
+def _is_basic_credentials(token):
+    try:
+        return b":" in base64.b64decode(token + "=" * (-len(token) % 4), validate=True)
+    except ValueError:
+        return False  # слово вроде «authentication», а не base64 от «имя:пароль»
+
+
+def _special_matches(text, code):
+    for m in _NAMED_DEFAULT.finditer(text):
+        if _is_sensitive_name(m.group("name")) and _is_default_literal(m.group("v")):
+            yield Match("SECRET", *m.span("v"))
+    for m in _KEYED_DEFAULT.finditer(text):
+        if _is_default_literal(m.group("v")):
+            yield Match("SECRET", *m.span("v"))
+    for m in _CURL.finditer(text):
+        group = next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)
+        if not _is_placeholder_word(m.group(group)):
+            yield Match("SECRET", *m.span(group))
+    for m in _BASIC.finditer(text):
+        if _is_basic_credentials(m.group("v")):
+            yield Match("SECRET", *m.span("v"))
+    if code:
+        return  # в коде это разметка JSX и строки справки
+    for m in _XML.finditer(text):
+        value = m.group("v")
+        if _is_sensitive_name(m.group("tag")) and value.lower() not in _NOT_A_VALUE \
+                and not _is_placeholder_word(value) and _is_literal(m.group("tag"), value, None, False):
+            yield Match("SECRET", *m.span("v"))
+    for m in _FLAG.finditer(text):
+        if _is_flag_value(m):
+            yield Match("SECRET", *m.span(next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)))
+
+
 _SECRET_PATTERNS = [
     # DSL-пара: "apiKey" "abc123"  -> только значение
     (re.compile(rf"(?i)[\"']{_SENSITIVE_KEY}[\"']\s+[\"'](?P<v>[^\"'<$][^\"']*)[\"']"), "v"),
@@ -185,6 +261,7 @@ def _candidates(text, code=False, dsl=False):
     yield from _key_value_matches(text, code, lines)
     if lines:
         yield from _block_matches(text)
+    yield from _special_matches(text, code)
     for pattern, group in _SECRET_PATTERNS:
         for m in pattern.finditer(text):
             s, e = m.span(group) if group else m.span()
