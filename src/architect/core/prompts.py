@@ -43,7 +43,7 @@ DESCRIPTIONS = {
 TEXT_COMMANDS = ("requirements", "increment")  # принимают текст от пользователя
 
 _HOST_NOTE = ("Примечание для хоста: инструмент `read_file` из текста выше — это ваш собственный инструмент чтения "
-              "файлов; инструменты `read_dsl`, `validate`, `inspect` и `scan` предоставляет MCP-сервер architect.")
+              "файлов; инструменты `read_dsl`, `read_structure`, `validate`, `inspect` и `scan` предоставляет MCP-сервер architect.")
 
 
 def host_prompt(command: str, text: str | None = None) -> str:

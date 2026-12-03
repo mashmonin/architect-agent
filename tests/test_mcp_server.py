@@ -12,14 +12,14 @@ from mcp_helpers import PATH, REAL, MODEL, serve
 
 # ---- набор инструментов ----
 
-def test_exposes_exactly_the_four_tools_and_no_read_file(env):
+def test_exposes_exactly_the_five_tools_and_no_read_file(env):
     with serve(env) as s:
-        assert set(s.tool_names) == {"read_dsl", "scan", "validate", "inspect"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "validate", "inspect"}
 
 
 def test_no_remote_flag_hides_validate_and_inspect_and_never_starts_the_remote(env):
     with serve(env, "--no-remote") as s:
-        assert set(s.tool_names) == {"read_dsl", "scan"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan"}
         s.call("read_dsl", PATH)
     assert env.received() == [] and not env.record.exists()
 

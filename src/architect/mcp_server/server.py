@@ -1,6 +1,6 @@
 """Режим хоста: MCP-сервер архитектора для Claude Code и Codex (spec 003, ADR 0011/0012).
 
-Хост приносит модель и вход пользователя; мы даём инструменты `read_dsl`, `scan`, `validate`, `inspect`.
+Хост приносит модель и вход пользователя; мы даём инструменты `read_dsl`, `read_structure`, `scan`, `validate`, `inspect`.
 Здесь нет ни LLM, ни учётных данных. Участок «наш сервер → удалённый Structurizr» маскируется
 (ADR 0012): удалённый сервис видит заглушки, хост получает настоящие значения.
 В stdout идёт только протокол MCP; всё остальное — в stderr.
@@ -20,6 +20,7 @@ from architect.core.config import ConfigError, CoreConfig, McpConfig, load_proje
 from architect.core.gateway import MaskingError, build_masker
 from architect.core.mcp_client import McpSession
 from architect.core.scan import SCAN
+from architect.core.structure import make_read_structure
 from architect.core.structurizr import structurizr_tools
 from architect.core.prompts import COMMANDS, DESCRIPTIONS, TEXT_COMMANDS, host_prompt
 from architect.core.tools import ToolSet, make_read_dsl
@@ -28,7 +29,8 @@ from architect.core.tools import ToolSet, make_read_dsl
 INSTRUCTIONS = (
     "Инструменты для работы с архитектурной моделью Structurizr DSL проекта. Путь всегда относительно корня проекта. "
     "read_dsl возвращает всю модель одним текстом (директивы !include развёрнуты), validate проверяет её через "
-    "Structurizr, inspect возвращает замечания по качеству модели, scan показывает, где в файлах лежат чувствительные данные."
+    "Structurizr, inspect возвращает замечания по качеству модели, scan показывает, где в файлах лежат чувствительные данные, read_structure — структуру docker-compose, "
+    "Dockerfile и конфигов без значений."
 )
 # 25 000 токенов (лимит вывода MCP в Claude Code по умолчанию) × 2–3 символа на токен, с запасом
 DEFAULT_MAX_OUTPUT_CHARS = 60_000
@@ -76,7 +78,7 @@ def _register(server, tools, name, project, masker):
         # ответ внешнего сервиса пришёл с заглушками: хосту отдаём настоящие значения (ADR 0012)
         return masker.unmask(result.text) if tool.external else result.text
 
-    Path_ = Annotated[str, Field(description="путь внутри проекта, например structurizr/workspace.dsl")]
+    Path_ = Annotated[str, Field(description=tool.spec["function"]["parameters"]["properties"]["path"]["description"])]
     if name == "scan":
         async def handler(path: Annotated[str, Field(description="файл или папка внутри проекта; по умолчанию весь проект")] = ".") -> str:
             return await anyio.to_thread.run_sync(call, path)
@@ -107,7 +109,7 @@ def _register_prompts(server, remote_enabled):
 
 def build_server(project, config: CoreConfig, masker, remote_enabled=True, max_output_chars=DEFAULT_MAX_OUTPUT_CHARS):
     """Собрать сервер. Возвращает (сервер, удалённый клиент или None) — второй нужно закрыть при выходе."""
-    tools = ToolSet(make_read_dsl(max_output_chars), SCAN)
+    tools = ToolSet(make_read_dsl(max_output_chars), make_read_structure(max_output_chars), SCAN)
     remote = None
     if remote_enabled:
         remote = LazyRemote(config.mcp or McpConfig())
@@ -130,7 +132,7 @@ def _output_limit(value):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="architect mcp",
-        description="MCP-сервер архитектора для Claude Code и Codex (stdio). Инструменты: read_dsl, scan, validate, inspect; "
+        description="MCP-сервер архитектора для Claude Code и Codex (stdio). Инструменты: read_dsl, read_structure, scan, validate, inspect; "
                     "команды — как MCP-промпты.")
     parser.add_argument("--project", default=".", help="корень проекта (по умолчанию текущая папка); вне него сервер ничего не читает")
     parser.add_argument("--config", default=None, help="architect.yaml (секции masking и mcp)")

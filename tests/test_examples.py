@@ -48,7 +48,7 @@ def test_project_masking_hides_everything_planted_but_keeps_code_identifiers():
 
 def test_server_starts_on_the_example_and_uses_its_own_config(env):
     with serve(env, "--no-remote", config=False, project=EXAMPLE) as s:
-        assert set(s.tool_names) == {"read_dsl", "scan"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan"}
         assert "zorblaxPortal = softwareSystem" in s.call("read_dsl", {"path": "structurizr/workspace.dsl"}).text
         assert "SECRET" in s.call("scan", {}).text
 

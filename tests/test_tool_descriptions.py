@@ -2,6 +2,7 @@
 import pytest
 
 from architect.core.scan import SCAN
+from architect.core.structure import make_read_structure
 from architect.core.structurizr import TOOLS, structurizr_tools
 from architect.core.tools import READ_DSL
 
@@ -10,6 +11,7 @@ from mcp_helpers import serve
 DESCRIPTION = {
     "read_dsl": READ_DSL.spec["function"]["description"],
     "scan": SCAN.spec["function"]["description"],
+    "read_structure": make_read_structure().spec["function"]["description"],
     **TOOLS,
 }
 
@@ -63,13 +65,13 @@ def test_host_sees_the_same_descriptions_and_schemas_through_the_protocol(env):
         assert tool.description == DESCRIPTION[name], name
         prop = tool.input_schema["properties"]["path"]
         assert prop["type"] == "string" and len(prop["description"]) > 10
-    for name in ("read_dsl", "validate", "inspect"):
+    for name in ("read_dsl", "read_structure", "validate", "inspect"):
         assert seen[name].input_schema["required"] == ["path"]
     assert "path" not in seen["scan"].input_schema.get("required", [])     # у scan путь необязателен
 
 
 def test_server_instructions_mention_all_tools_and_paths_are_relative(env):
     from architect.mcp_server.server import INSTRUCTIONS
-    for name in ("read_dsl", "validate", "inspect", "scan"):
+    for name in ("read_dsl", "read_structure", "validate", "inspect", "scan"):
         assert name in INSTRUCTIONS
     assert "относительно корня проекта" in INSTRUCTIONS

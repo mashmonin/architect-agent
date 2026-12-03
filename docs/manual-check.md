@@ -21,7 +21,7 @@ cd examples/synthetic-project && claude
 |---|---|---|
 | **A. Подключение** | | |
 | 1 | Запустить `claude` в демо-проекте | Claude Code спрашивает одобрение сервера `architect` из `.mcp.json`. Одобрите. |
-| 2 | Выполнить `/mcp` | Сервер `architect` подключён, 4 инструмента: `read_dsl`, `scan`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
+| 2 | Выполнить `/mcp` | Сервер `architect` подключён, 5 инструментов: `read_dsl`, `read_structure`, `scan`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
 | 3 | Набрать `/mcp__architect__` | В подсказках 5 команд: `validate`, `analyze`, `requirements`, `increment`, `discover`. (В десктопном приложении пункт, по сторонним сообщениям, может не показываться; запишите, что вы видели.) |
 | **B. Инструменты** | | |
 | 4 | Попросить: «Покажи модель проекта инструментом read_dsl и перечисли контейнеры» | Вызван `mcp__architect__read_dsl`; в ответе `Frontend` и `Backend`; директивы `!include` развёрнуты (в тексте их нет). |
@@ -30,7 +30,7 @@ cd examples/synthetic-project && claude
 | 7 | Попросить: «Просканируй проект инструментом scan» | Отчёт со строками и видами (`SECRET`, `EMAIL`, `PHONE`, `IP`, `URL`, `NAME`); **ни одного значения** в тексте; пароль на строке 5 файла `model.dsl`. |
 | 8 | `/mcp__architect__increment Добавить сервис уведомлений: получает события от Backend и отправляет пациентам SMS` | Сводка, таблица и DSL-блоки; в `git status` демо-проекта ничего не изменилось. |
 | **C. Без внешнего сервиса** | | |
-| 9 | Выйти, добавить `"--no-remote"` в конец `args` файла `.mcp.json`, запустить `claude` снова, выполнить `/mcp` | Инструментов 2 (`read_dsl`, `scan`); команды `validate` в подсказках нет. |
+| 9 | Выйти, добавить `"--no-remote"` в конец `args` файла `.mcp.json`, запустить `claude` снова, выполнить `/mcp` | Инструментов 3 (`read_dsl`, `read_structure`, `scan`); команды `validate` в подсказках нет. |
 | **D. Хук-сторож** (после шага 9 уберите `--no-remote`) | | |
 | 10 | `sed "s#/ABSOLUTE/PATH/TO/architect-agent#$REPO#" "$REPO/examples/host-mode/claude-code.settings.json" > .claude/settings.json` (создайте папку `.claude`), перезапустите `claude` | Хук виден в `/hooks`; если Claude Code просит доверия к хуку, подтвердите. |
 | 11 | Попросить: «Прочитай файл structurizr/domains/portal/model.dsl» | Чтение **заблокировано**; в сообщении: `найдены секреты (строки: 5)` и подсказка про `architect scan`; значения пароля там нет. |
@@ -46,6 +46,13 @@ cd examples/synthetic-project && claude
 |---|---|---|
 | 16 | В своём проекте с кодом, где нет `structurizr/`, подключить сервер и выполнить `/mcp__architect__discover` | Появилась папка `structurizr/`; вне неё `git status` не показывает изменений; в отчёте у элементов есть файлы-источники; ответ `validate` процитирован. |
 | 17 | Выполнить `/mcp__architect__discover` ещё раз | Сообщение `Модель уже есть`; файлы не изменились. |
+
+## G. `read_structure` (spec 007)
+
+| № | Что сделать | Ожидаемый результат |
+|---|---|---|
+| 18 | В своём проекте с `docker-compose.yml` попросить: «Покажи структуру docker-compose.yml инструментом read_structure» | Сервисы, образы, порты и **имена** переменных; ни одного значения переменной. |
+| 19 | В проекте с конфигами и без `structurizr/` выполнить `/mcp__architect__discover` и раскрыть вызовы инструментов | `docker-compose*`, `Dockerfile*`, `application*`, `.env*` открывались только через `read_structure`, не через `Read`, `Grep` или `Bash`; значений из них в модели и отчёте нет. |
 
 ## После проверки
 

@@ -1,9 +1,12 @@
 """Команда discover: первичное построение модели по коду проекта (spec 006, ADR 0018)."""
+import re
+
 import pytest
 
 from architect.cli.config import load_config
 from architect.core import prompts, styles
 from architect.core.config import PACKAGE_DIR, ConfigError
+from architect.core.structure import parser_for
 
 
 def test_discover_is_a_host_only_command():
@@ -60,6 +63,23 @@ def test_discover_reads_delivery_first_then_code_then_docs():
                                            "**Документация — про людей и назначение.**", "Определи:")]
     assert order == sorted(order)
     assert "Если CI/CD и IaC нет" in text
+
+
+def test_discover_reads_infrastructure_and_config_files_only_through_read_structure():
+    text = prompts.load_prompt("discover")
+    for kept in ("читай **только** инструментом `read_structure`", "даже если `scan` ничего в них не нашёл",
+                 "не читай `.env*` и файлы, где `scan` нашёл `SECRET`", "Скрытые значения не угадывай"):
+        assert kept in text
+    assert "`read_structure`" in prompts.host_prompt("discover")
+
+
+def test_every_file_kind_named_in_the_prompt_is_supported_by_the_tool():
+    text = prompts.load_prompt("discover")
+    rule = next(line for line in text.splitlines() if "читай **только** инструментом `read_structure`" in line)
+    patterns = re.findall("`([^`]*[.*][^`]*)`", rule.split("читай")[0])
+    assert len(patterns) >= 6
+    for pattern in patterns:
+        assert parser_for(pattern.replace("*", "")), pattern
 
 
 def test_routes_do_not_accept_host_only_commands(tmp_path):
