@@ -5,8 +5,8 @@ from architect.core.config import PACKAGE_DIR, ConfigError
 from architect.core.styles import load_dictionary
 
 PROMPTS_DIR = PACKAGE_DIR / "prompts"  # данные пакета (ADR 0015)
-COMMANDS = ("validate", "analyze", "requirements", "increment", "discover")
-HOST_ONLY_COMMANDS = ("discover",)  # пишут файлы, а это умеет только хост (ADR 0018)
+COMMANDS = ("validate", "analyze", "requirements", "increment", "discover", "clean")
+HOST_ONLY_COMMANDS = ("discover", "clean")  # меняют файлы, а это умеет только хост (ADR 0018, 0022)
 AGENT_COMMANDS = tuple(c for c in COMMANDS if c not in HOST_ONLY_COMMANDS)  # команды автономного режима
 
 
@@ -39,11 +39,12 @@ DESCRIPTIONS = {
     "requirements": "Превратить описание потребности в структурированную системную аналитику",
     "increment": "Предложить изменение модели: сводка, таблица и DSL-блоки (файлы не меняются)",
     "discover": "Изучить код проекта и создать папку structurizr/ с первой моделью (файлы пишет ваш агент)",
+    "clean": "Убрать из проекта файлы архитектуры, созданные агентом: список, подтверждение, удаление",
 }
 TEXT_COMMANDS = ("requirements", "increment")  # принимают текст от пользователя
 
 _HOST_NOTE = ("Примечание для хоста: инструмент `read_file` из текста выше — это ваш собственный инструмент чтения "
-              "файлов; инструменты `read_dsl`, `read_structure`, `validate`, `inspect` и `scan` предоставляет MCP-сервер architect.")
+              "файлов; инструменты `read_dsl`, `read_structure`, `validate`, `inspect`, `scan` и `clean_list` предоставляет MCP-сервер architect.")
 
 
 def host_prompt(command: str, text: str | None = None) -> str:

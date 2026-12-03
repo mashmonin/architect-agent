@@ -62,11 +62,14 @@
 
 Образцы ниже показывают только синтаксис. Число контейнеров, их виды и связи бери из проекта, а не из образца.
 
+Первая строка каждого созданного `.dsl` — ровно `// architect: discover`, без изменений и добавлений: по ней команда `clean` узнаёт файлы, созданные агентом.
+
 Имя `<система>` — латиницей, строчными буквами, через дефис. Идентификаторы DSL — латиницей в camelCase. Названия и описания — на русском, имена из кода сохраняй как есть.
 
 ### `structurizr/workspace.dsl`
 
 ```dsl
+// architect: discover
 workspace "<название проекта>" "<описание одним предложением>" {
     !identifiers hierarchical
 
@@ -89,6 +92,7 @@ workspace "<название проекта>" "<описание одним пр
 ### `structurizr/domains/<система>/model.dsl`
 
 ```dsl
+// architect: discover
 mainSystem = softwareSystem "<название>" "<назначение>" {
     first = container "<название>" "<назначение>" "<технология>" "<тег вида>"
     second = container "<название>" "<назначение>" "<технология>" "<тег вида>"
@@ -102,6 +106,7 @@ mainSystem.second -> externalSystem "<что делает>" "<протокол>"
 ### `structurizr/domains/<система>/view.dsl`
 
 ```dsl
+// architect: discover
 systemContext mainSystem "context" {
     include *
     autolayout lr
@@ -115,9 +120,10 @@ container mainSystem "containers" {
 
 ### `structurizr/styles.dsl`
 
-Запиши этот текст без изменений:
+Запиши этот текст без изменений, вместе с первой строкой:
 
 ```dsl
+// architect: discover
 {{STYLES_DSL}}
 ```
 
