@@ -10,7 +10,7 @@ from pathlib import Path
 
 from architect.core.config import (ConfigError, McpConfig, MaskingConfig, config_base_dir, default_config_path,
                                    parse_masking, parse_mcp, read_config_file)
-from architect.core.prompts import COMMANDS
+from architect.core.prompts import AGENT_COMMANDS
 
 PROXY_PREFIX = "gigachat-proxy/"  # модели корпоративного прокси (ADR 0004)
 _ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,63}")
@@ -62,8 +62,8 @@ def load_config(path=None) -> Config:
 
     routes = {}
     for command, rule in (data.get("routes") or {}).items():
-        if command not in COMMANDS:
-            raise ConfigError(f"Неизвестная команда в routes: {command!r} (есть: {', '.join(COMMANDS)})")
+        if command not in AGENT_COMMANDS:
+            raise ConfigError(f"Неизвестная команда в routes: {command!r} (есть: {', '.join(AGENT_COMMANDS)})")
         if not isinstance(rule, dict) or not rule.get("model"):
             raise ConfigError(f"У правила routes.{command} обязателен ключ model")
         routes[command] = Route(rule["model"], list(rule.get("fallback") or []))

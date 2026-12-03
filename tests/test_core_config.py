@@ -62,7 +62,7 @@ def test_real_config_is_readable_by_the_core_loader():
 
 
 def test_prompts_are_part_of_the_core():
-    assert set(COMMANDS) == {"validate", "analyze", "requirements", "increment"}
+    assert set(COMMANDS) == {"validate", "analyze", "requirements", "increment", "discover"}
     assert load_prompt("validate").strip()
     with pytest.raises(ConfigError):
         load_prompt("deploy")

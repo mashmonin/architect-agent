@@ -190,18 +190,18 @@ def test_commands_are_exposed_as_prompts(env):
     with serve(env) as s:
         names = {p.name for p in s.prompts}
         described = all(p.description for p in s.prompts)
-    assert names == {"validate", "analyze", "requirements", "increment"} and described
+    assert names == {"validate", "analyze", "requirements", "increment", "discover"} and described
 
 
 def test_validate_prompt_is_hidden_without_the_remote(env):
     with serve(env, "--no-remote") as s:
-        assert {p.name for p in s.prompts} == {"analyze", "requirements", "increment"}
+        assert {p.name for p in s.prompts} == {"analyze", "requirements", "increment", "discover"}
 
 
 def test_text_commands_take_a_text_argument_the_others_take_none(env):
     with serve(env) as s:
         args = {p.name: [a for a, _ in p.arguments] for p in s.prompts}
-    assert args == {"validate": [], "analyze": [], "requirements": ["text"], "increment": ["text"]}
+    assert args == {"validate": [], "analyze": [], "requirements": ["text"], "increment": ["text"], "discover": []}
 
 
 def test_prompt_body_is_the_command_prompt_plus_the_users_input(env):

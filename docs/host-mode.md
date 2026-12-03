@@ -13,7 +13,7 @@
 | `validate(path)` | проверка модели через Structurizr | да, на `mcp.structurizr.com` |
 | `inspect(path)` | список замечаний по качеству модели (строки с `ERROR` — это рекомендации, не структура) | да, на `mcp.structurizr.com` |
 
-Команды (`validate`, `analyze`, `requirements`, `increment`) доступны как MCP-промпты. `increment` только предлагает изменения: файлы проекта сервер не меняет.
+Команды (`validate`, `analyze`, `requirements`, `increment`, `discover`) доступны как MCP-промпты. Сервер файлы проекта не меняет. `increment` только предлагает изменения; `discover` создаёт папку `structurizr/` с первой моделью по коду проекта — читает и пишет файлы сам ваш агент, поэтому исходный код уходит в его модель без маскирования, а запрет перезаписи держится на тексте сценария и подтверждениях агента.
 
 ## Что уходит наружу и как это защищено
 
@@ -29,7 +29,7 @@
 
 Другой способ — командой: `claude mcp add architect -- uv run --project /ПУТЬ/К/architect-agent architect mcp --project .`
 
-Команды появятся как слэш-команды: `/mcp__architect__validate`, `/mcp__architect__analyze`, `/mcp__architect__requirements <текст>`, `/mcp__architect__increment <текст>`.
+Команды появятся как слэш-команды: `/mcp__architect__validate`, `/mcp__architect__analyze`, `/mcp__architect__requirements <текст>`, `/mcp__architect__increment <текст>`, `/mcp__architect__discover`.
 
 Лимит вывода MCP в Claude Code по умолчанию — 25 000 токенов. Поэтому `read_dsl` обрезает модель на 60 000 символах и пишет, как быть дальше. Для большой модели увеличьте `--max-output-chars` и переменную `MAX_MCP_OUTPUT_TOKENS`.
 

@@ -2,9 +2,12 @@
 from pathlib import Path
 
 from architect.core.config import PACKAGE_DIR, ConfigError
+from architect.core.styles import load_dictionary
 
 PROMPTS_DIR = PACKAGE_DIR / "prompts"  # данные пакета (ADR 0015)
-COMMANDS = ("validate", "analyze", "requirements", "increment")
+COMMANDS = ("validate", "analyze", "requirements", "increment", "discover")
+HOST_ONLY_COMMANDS = ("discover",)  # пишут файлы, а это умеет только хост (ADR 0018)
+AGENT_COMMANDS = tuple(c for c in COMMANDS if c not in HOST_ONLY_COMMANDS)  # команды автономного режима
 
 
 def load_prompt(command: str, prompts_dir=PROMPTS_DIR) -> str:
@@ -17,7 +20,17 @@ def load_prompt(command: str, prompts_dir=PROMPTS_DIR) -> str:
     text = path.read_text(encoding="utf-8")
     if text.startswith("---\n") and "\n---\n" in text[4:]:  # служебный заголовок навыка Claude Code (name, description)
         text = text.split("\n---\n", 1)[1].lstrip("\n")
-    return text
+    return _fill_styles(text)
+
+
+def _fill_styles(text: str) -> str:
+    """Подставить данные словаря стилей вместо меток: в промптах теги не дублируются (spec 005, 006)."""
+    if "{{" not in text:
+        return text
+    dictionary = load_dictionary()
+    containers = ", ".join(f"`{tag}`" for tag, kind in dictionary.kinds.items() if kind.applies == "container")
+    return (text.replace("{{CONTAINER_TAGS}}", containers)
+            .replace("{{STYLES_DSL}}", dictionary.render_styles_dsl().rstrip("\n")))
 
 
 DESCRIPTIONS = {
@@ -25,6 +38,7 @@ DESCRIPTIONS = {
     "analyze": "Описать текущую архитектуру: сводка и таблица контейнеров",
     "requirements": "Превратить описание потребности в структурированную системную аналитику",
     "increment": "Предложить изменение модели: сводка, таблица и DSL-блоки (файлы не меняются)",
+    "discover": "Изучить код проекта и создать папку structurizr/ с первой моделью (файлы пишет ваш агент)",
 }
 TEXT_COMMANDS = ("requirements", "increment")  # принимают текст от пользователя
 
