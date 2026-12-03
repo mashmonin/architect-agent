@@ -107,3 +107,44 @@ def test_the_price_of_the_rule_the_rest_of_the_line_is_swallowed():
     """ADR 0020: всё после «password=» в начале строки считается значением — даже если это обычный текст."""
     masker = Masker()
     assert masker.mask("password=Fk9Q mail ivan@x.ru\nmail ivan@x.ru") == "password=<SECRET_1>\nmail <EMAIL_1>"
+
+
+# ---- B. имена ----
+
+@pytest.mark.parametrize("name", [
+    "DB_PASS", "db.pass", "smtp-pass", "spring.mail.pass", "PASSPHRASE", "gpg_passphrase",
+    "SIGNING_KEY", "signing-key", "app.signingKey", "ENCRYPTION_KEY", "encryption-key", "encryptionkey",
+])
+def test_new_names_are_recognised(name):
+    assert secrets(f"{name}=Fk9Q tail") == ["Fk9Q tail"]
+    assert secrets(f'{name} = "Fk9Qtail"', code=True) == ["Fk9Qtail"]
+
+
+@pytest.mark.parametrize("text", [
+    "compass: north",
+    "bypass: Fk9Q",
+    "pass: Fk9Q",                                            # голое pass не добавлялось
+    "tests_passed: Fk9Q",
+    "db_passes=Fk9Q",
+    "SMTP_AUTH=Fk9Q",                                        # решение пользователя: неоднозначные имена не берём
+    "PRIMARY_KEY=id_column",
+    "CACHE_KEY=Fk9Q",
+    "SIGNING_KEY_ID=Fk9Q",
+    "second_pass: true",
+    "db_pass: ${DB_PASS}",
+    "db_pass = db_pass",
+    'kind = "passphrase"',
+    'name = "signing_key"',
+])
+def test_similar_names_are_left_alone(text):
+    assert secrets(text) == []
+
+
+def test_a_constant_naming_the_new_kinds_is_not_a_secret():
+    assert secrets('AuthTypePassphrase = "passphrase"', code=True) == []
+    assert secrets('signing_key = "signing_key"', code=True) == []
+
+
+def test_a_new_name_works_in_a_yaml_block_and_in_dsl():
+    assert secrets("signing_key: |\n  Fk9Q\n") == ["Fk9Q"]
+    assert secrets('"passphrase" "Fk9Qtail"', dsl=True) == ["Fk9Qtail"]

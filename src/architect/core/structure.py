@@ -409,7 +409,8 @@ def dockerfile_structure(text: str, categories=ALL_CATEGORIES, terms=None) -> st
 MAX_NODES = 20_000  # защита от «бомбы» из якорей YAML и гигантских конфигов
 _KEY = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.\-\[\]]*")
 # что лежит под таким ключом, не раскрываем: `password: {abc}` для YAML — словарь с ключом abc
-_SECRET_KEY = re.compile(r"(?i)pass|pwd|secret|token|credential|api[_-]?key|private[_-]?key|access[_-]?key")
+_SECRET_KEY = re.compile(r"(?i)pass|pwd|secret|token|credential|api[_-]?key|private[_-]?key|access[_-]?key"
+                         r"|signing[_-]?key|encryption[_-]?key")
 _QUOTES = ('"', "'", _BACKTICK)
 
 

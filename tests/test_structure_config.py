@@ -130,3 +130,9 @@ def test_too_large_config_is_refused(parse):
 def test_secret_looking_key_names_are_masked_even_with_masking_off():
     out = config_yaml_structure(f"keys:\n  sk-{'a1' * 15}: x\n", categories=())
     assert "a1a1a1" not in out
+
+
+@pytest.mark.parametrize("name", ["signing-key", "signingKey", "encryption_key", "passphrase"])
+def test_nothing_is_shown_under_the_names_added_by_spec_008(name):
+    result = config_yaml_structure(f"app:\n  {name}: {{Zq9hidden: 1}}\n  other: {{shown: 1}}\n")
+    assert "Zq9hidden" not in str(result) and "app.other.shown" in str(result)

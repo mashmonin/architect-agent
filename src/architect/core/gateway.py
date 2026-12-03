@@ -41,8 +41,10 @@ class Match:
 
 
 # ---- секреты ----
-_SENSITIVE_KEY = (r"[\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key"
-                  r"|private[_-]?key|credentials?)")
+_SECRET_WORDS = (r"password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key"
+                 r"|signing[_-]?key|encryption[_-]?key|credentials?")
+# «pass» — только отдельной частью имени (DB_PASS, mail.pass), не в словах bypass и compass
+_SENSITIVE_KEY = rf"[\w.-]*(?:{_SECRET_WORDS}|(?<=[_.-])pass)"
 # значение не должно быть уже заглушкой (<...>) или переменной (${...}) — так маскирование идемпотентно
 _VALUE = r"[^\s\"',;}\]<$][^\s\"',;}\]]*"
 
@@ -64,7 +66,7 @@ _BLOCK_HEADER = re.compile(r"[|>][0-9+-]*")
 _REFERENCE = re.compile(r"<[^<>\n]*>|\$\{[^}\n]*\}|\$\w+")                 # заглушка или переменная — не значение
 _NOT_A_VALUE = {"none", "null", "nil", "true", "false", "undefined", "nan"}
 _DOTTED_CHAIN = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")      # os.environ.get, self.token, config.db.password
-_SENSITIVE_WORD = re.compile(r"(?i)(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)")
+_SENSITIVE_WORD = re.compile(rf"(?i)(?:{_SECRET_WORDS})")
 _ENV_NAME = re.compile(r"[A-Z][A-Z_]{2,}")                            # "ZAI_API_KEY": имя переменной окружения, не значение
 CODE_SUFFIXES = {".py", ".go", ".js", ".jsx", ".ts", ".tsx", ".java", ".kt", ".rs", ".c", ".h", ".cc", ".cpp", ".cs", ".rb",
                  ".php", ".swift", ".scala"}
