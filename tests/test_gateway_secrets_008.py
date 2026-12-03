@@ -319,3 +319,62 @@ def test_curl_password_is_found_however_far_from_the_word_curl():
 ])
 def test_edges_of_the_linear_rules(text, expected):
     assert secrets(text) == expected
+
+
+# ---- приватные ключи: переписаны на один проход, находится то же, что раньше ----
+
+def pem(word, kind=""):
+    return f"-----{word} {kind}PRIVATE KEY-----"      # собирается здесь, чтобы в файле не было похожего на ключ блока
+
+
+@pytest.mark.parametrize("kind", ["", "RSA ", "OPENSSH ", "ENCRYPTED "])
+def test_private_key_block_is_one_secret(kind):
+    block = f"{pem('BEGIN', kind)}\nFk9Qtail\n{pem('END', kind)}"
+    assert secrets(f"a\n{block}\nb") == [block]
+
+
+def test_two_private_keys_and_an_unclosed_one():
+    one, two = f"{pem('BEGIN')}\nA\n{pem('END')}", f"{pem('BEGIN', 'RSA ')}\nB\n{pem('END', 'RSA ')}"
+    assert secrets(f"{one}\ntext\n{two}\n{pem('BEGIN')}\nC") == [one, two]
+
+
+def test_the_first_begin_wins_and_a_lone_end_is_nothing():
+    block = f"{pem('BEGIN')}\n{pem('BEGIN')}\nA\n{pem('END')}"
+    assert secrets(f"{pem('END')}\n{block}") == [block]
+    assert secrets(pem("END")) == [] and secrets(pem("BEGIN")) == []
+
+
+# ---- пустая настройка не захватывает следующую строку (ложная тревога на ручной проверке) ----
+
+@pytest.mark.parametrize("text", [
+    "app.password=\njava-options=-Dfoo=bar",
+    "DB_PASSWORD=\nDB_USER=admin",
+    "DB_PASSWORD=\r\nDB_USER=admin",
+    "password:\nuser: app",
+    "app:\n  password:\n  user: app",
+    "- password:\n  user: app",                               # соседний ключ в элементе списка
+    "    password:\n  user: app",
+    "password=\n\n\nuser=app",
+])
+@pytest.mark.parametrize("code", [False, True])
+def test_an_empty_setting_does_not_take_the_next_line(text, code):
+    assert secrets(text, code=code) == []
+
+
+@pytest.mark.parametrize("text", [
+    "password:\n  Fk9Qtail",
+    "app:\n  password:\n    Fk9Qtail\n",
+    "- password:\n    Fk9Qtail",
+    '{\n  "password":\n    "Fk9Qtail"\n}',
+])
+def test_a_value_moved_to_an_indented_line_is_still_found(text):
+    assert secrets(text) == ["Fk9Qtail"]
+
+
+@pytest.mark.parametrize("text", [
+    "DB_PASSWORD=\nAPI_TOKEN=Fk9Qtail",
+    "password:\ntoken: Fk9Qtail",
+    "password=\npassword=\nsecret=Fk9Qtail",
+])
+def test_a_secret_right_after_an_empty_setting_is_found(text):
+    assert secrets(text) == ["Fk9Qtail"]

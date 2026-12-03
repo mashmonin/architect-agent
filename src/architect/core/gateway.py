@@ -60,6 +60,7 @@ _KEY_VALUE = re.compile(
 # строка «ключ — значение»: перед ключом только отступ, пункт списка или export
 _LINE_PREFIX = re.compile(r"[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?[\"']?")
 _COMMENT = re.compile(r"[ \t]#")
+_INDENT = re.compile(r"[ \t]*(?:-[ \t]+)?")                                  # колонка ключа
 # блок YAML: password: |  — значение лежит на следующих строках с большим отступом
 _BLOCK = re.compile(
     rf"(?im)^(?P<indent>[ \t]*(?:-[ \t]+)?)[\"']?{_SENSITIVE_KEY}[\"']?[ \t]*:[ \t]*[|>][0-9+-]*(?:[ \t]+#[^\n]*)?[ \t\r]*$")
@@ -102,8 +103,13 @@ def _is_literal(key, quoted, plain, code):
 
 def _key_value_matches(text, code, lines):
     """lines — текст из строк «ключ — значение» (не код и не DSL): там значение без кавычек длится до конца строки."""
-    for m in _KEY_VALUE.finditer(text):
+    position = 0
+    while m := _KEY_VALUE.search(text, position):
         group = next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)
+        if _is_next_setting(text, m, m.start(group)):
+            position = m.end("key")  # не пропустить секрет в этой следующей строке
+            continue
+        position = m.end()
         quoted = None if group == "plain" else m.group(group)
         if not _is_literal(m.group("key"), quoted, m.group("plain"), code):
             continue
@@ -113,6 +119,17 @@ def _key_value_matches(text, code, lines):
                 continue  # это начало блока YAML, само значение найдёт _block_matches
             end = _end_of_value(text, start)
         yield Match("SECRET", start, end)
+
+
+def _is_next_setting(text, m, value_start):
+    """«password=» без значения: строка без отступа вправо — следующая настройка, а не значение."""
+    if text.find("\n", m.end("key"), value_start) < 0:
+        return False
+    key_line = text.rfind("\n", 0, m.start("key")) + 1
+    value_line = text.rfind("\n", 0, value_start) + 1
+    column = _INDENT.match(text, key_line).end() - key_line
+    line = text[value_line:value_start]
+    return len(line) - len(line.lstrip()) <= column
 
 
 def _starts_the_line(text, m):
@@ -147,6 +164,20 @@ def _block_matches(text):
             position = end + 1
         if first is not None and not _REFERENCE.fullmatch(text, first, last):
             yield Match("SECRET", first, last)
+
+
+# приватный ключ: от BEGIN до ближайшего END. Одним шаблоном «BEGIN.*?END» время росло квадратично на BEGIN без END
+_PEM_MARKER = re.compile(r"-----(?P<edge>BEGIN|END) [A-Z ]*PRIVATE KEY-----")
+
+
+def _private_key_matches(text):
+    opened = None
+    for m in _PEM_MARKER.finditer(text):
+        if m.group("edge") == "BEGIN":
+            opened = m.start() if opened is None else opened
+        elif opened is not None:
+            yield Match("SECRET", opened, m.end())
+            opened = None
 
 
 # ---- особые записи (spec 008, группа C) ----
@@ -250,7 +281,6 @@ _SECRET_PATTERNS = [
     (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}"), None),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+"), None),  # JWT
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{20,}"), None),
-    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), None),
     # URI с логином и паролем: scheme://user:pass@host
     (re.compile(r"(?i)\b[a-z][a-z0-9+.-]{1,15}://[^\s/@:\"'<>]+:[^\s/@\"'<>]+@[^\s\"'<>)]+"), None),
 ]
@@ -278,6 +308,7 @@ def _candidates(text, code=False, dsl=False):
     if lines:
         yield from _block_matches(text)
     yield from _special_matches(text, code)
+    yield from _private_key_matches(text)
     for pattern, group in _SECRET_PATTERNS:
         for m in pattern.finditer(text):
             s, e = m.span(group) if group else m.span()

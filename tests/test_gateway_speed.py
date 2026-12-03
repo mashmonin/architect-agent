@@ -17,6 +17,7 @@ SIZE, LIMIT_SECONDS = 100_000, 5
     ("<password>", " "), ("", "<password>x "), ("", "<password a"),
     ("", "${a:b"), ("", "pwd:${a:b"),
     ("", "--password "), ("", "password=a "), ("", "password: |\n"), ("", "authorization:basic "),
+    ("", "-----BEGIN PRIVATE KEY-----\n"), ("", "-----BEGIN "), ("", "password=\n"), ("password:", " \n"),
 ])
 def test_repetitive_text_is_processed_quickly(prefix, unit):
     text = prefix + unit * (SIZE // len(unit))
