@@ -256,3 +256,8 @@ def test_the_agent_gets_the_summary_but_has_no_way_to_ask_for_the_list(mixed):
     assert set(SCAN.spec["function"]["parameters"]["properties"]) == {"path"}
     result = SCAN.run(mixed, {"path": "."}, Masker({"secrets"})).text
     assert "двоичные файлы: 2" in result and "Файлы:" not in result and "notes.md" not in result and SECRET not in result
+
+
+def test_a_netrc_file_is_read_and_its_password_found(tmp_path):
+    write(tmp_path, ".netrc", f"machine api.example.org\n  login app\n  password {SECRET}\n")
+    assert [(f.path, f.line, f.kind) for f in scan(tmp_path).findings] == [(".netrc", 3, "SECRET")]

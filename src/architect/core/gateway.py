@@ -204,6 +204,31 @@ _AFTER_VALUE = ".,:;)`"                                                         
 _PLACEHOLDER_WORD = re.compile(r"[А-Яа-яЁё]+")                                  # русское слово на месте пароля — подсказка из документации
 
 
+# .netrc: machine ИМЯ login ИМЯ password ЗНАЧЕНИЕ. Только с начала строки, и после значения — конец строки
+# или следующее слово формата: иначе совпадала бы проза «default login and password are …»
+_NETRC_WORDS = r"(?:machine|default|login|password|account|macdef)"
+_NETRC = re.compile(rf"(?m)(?:^[ \t]*|(?<=[ \t]))(?:machine[ \t\r\n]+\S+|default)[ \t\r\n]+login[ \t\r\n]+\S+[ \t\r\n]+"
+                    rf"password[ \t\r\n]+(?P<v>[^\s<$]\S*)(?=[ \t\r]*$|[ \t]+{_NETRC_WORDS}[ \t\r\n])")
+
+
+_SPACES = re.compile(r"[ \t]*")
+_NETRC_OPENING = re.compile(r"(?:machine|default)(?=\s)")
+
+
+def _netrc_matches(text):
+    # запись начинается с начала строки или идёт в строке, которая сама начинается с такой записи.
+    # Начало строки ищется только в ещё не пройденном куске: иначе на длинной строке время растёт квадратично
+    seen, first_word = 0, _SPACES.match(text).end()
+    for m in _NETRC.finditer(text):
+        newline = text.rfind("\n", seen, m.start())
+        if newline >= 0:
+            first_word = _SPACES.match(text, newline + 1).end()
+        seen = m.start()
+        starts_the_line = first_word >= m.start() or _NETRC_OPENING.match(text, first_word)
+        if starts_the_line and not _is_placeholder_word(m.group("v")):
+            yield Match("SECRET", *m.span("v"))
+
+
 def _is_placeholder_word(value):
     return _PLACEHOLDER_WORD.fullmatch(value.rstrip(_AFTER_VALUE)) is not None
 
@@ -266,6 +291,7 @@ def _special_matches(text, code):
                 and not _is_placeholder_word(value) and _is_literal(m.group("tag"), value, None, False):
             start = m.start("v") + len(raw) - len(raw.lstrip())
             yield Match("SECRET", start, start + len(value))
+    yield from _netrc_matches(text)
     for m in _FLAG.finditer(text):
         if _is_flag_value(m):
             yield Match("SECRET", *m.span(next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)))

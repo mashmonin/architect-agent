@@ -378,3 +378,46 @@ def test_a_value_moved_to_an_indented_line_is_still_found(text):
 ])
 def test_a_secret_right_after_an_empty_setting_is_found(text):
     assert secrets(text) == ["Fk9Qtail"]
+
+
+# ---- .netrc (spec 009) ----
+
+@pytest.mark.parametrize("text", [
+    "machine api.example.org login app password Fk9Qtail",
+    "  machine api.example.org login app password Fk9Qtail  \n",
+    "machine api.example.org\n  login app\n  password Fk9Qtail\n",
+    "machine api.example.org\r\nlogin app\r\npassword Fk9Qtail\r\n",
+    "default login anonymous password Fk9Qtail",
+    "machine a.example.org login app password Fk9Qtail account x",
+])
+def test_netrc_password(text):
+    assert secrets(text) == ["Fk9Qtail"]
+
+
+def test_netrc_with_several_machines():
+    text = ("machine a.example.org login app password Fk9Qa machine b.example.org login app password Fk9Qb\n"
+            "machine c.example.org login app password Fk9Qc\n")
+    assert secrets(text) == ["Fk9Qa", "Fk9Qb", "Fk9Qc"]
+
+
+@pytest.mark.parametrize("text", [
+    "default login and password are shown on the screen",    # проза: за значением идёт обычный текст
+    "Use the default login admin password admin",            # не в начале строки
+    "machine learning login page password reset form",
+    "machine a.example.org login app password $PASS",
+    "machine a.example.org login app password ${PASS}",
+    "machine a.example.org login app password <SECRET_1>",
+    "machine имя login имя password значение",               # подсказка из документации
+    "machine a.example.org login app",
+    "machine a.example.org password Fk9Qtail",               # без login не распознаётся (ограничение)
+])
+def test_not_a_netrc_password(text):
+    assert secrets(text) == [], text
+
+
+def test_netrc_is_not_searched_in_code_and_masks_reversibly():
+    text = "machine a.example.org\n  login app\n  password Fk9Qtail\n"
+    assert secrets(text, code=True) == []
+    masker = Masker({"secrets"})
+    masked = masker.mask(text)
+    assert "Fk9Qtail" not in masked and masker.mask(masked) == masked and masker.unmask(masked) == text
