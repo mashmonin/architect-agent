@@ -227,3 +227,56 @@ def test_files_named_exactly_dotenv_are_scanned(tmp_path):
     (tmp_path / ".env.local").write_text("DB_PASSWORD=hunter2\n", encoding="utf-8")
     report = scan_target(tmp_path, masker())
     assert {f.path for f in report.findings} == {".env", ".env.local"}
+
+
+# ---- каталоги зависимостей и сборки (spec 008, задача 1) ----
+
+def with_dependencies(tmp_path):
+    for folder in ("src", "web/node_modules/lib", "build", ".venv"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "a.env").write_text(f"password={SECRET}\n", encoding="utf-8")
+    (tmp_path / "builder").mkdir()
+    (tmp_path / "builder" / "a.env").write_text("x=1\n", encoding="utf-8")
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "notes" / "build").write_text("файл с таким именем — не каталог\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_dependency_and_build_folders_are_skipped_and_named(tmp_path):
+    report = scan_target(with_dependencies(tmp_path), masker())
+    assert [f.path for f in report.findings] == ["src/a.env"]
+    assert report.files_scanned == 2                      # src и builder: совпадение только по имени целиком
+    note = next(n for n in report.not_checked if "зависимостей" in n)
+    for folder in (".venv", "build", "web/node_modules"):
+        assert folder in note
+    assert "--include-deps" in note and "builder" not in note
+    assert SECRET not in format_report(report)
+
+
+def test_include_deps_looks_everywhere(tmp_path):
+    report = scan_target(with_dependencies(tmp_path), masker(), include_deps=True)
+    assert {f.path for f in report.findings} == {"src/a.env", "web/node_modules/lib/a.env", "build/a.env", ".venv/a.env"}
+    assert not any("зависимостей" in n for n in report.not_checked)
+
+
+@pytest.mark.parametrize("target", ["build", "web/node_modules"])
+def test_a_folder_named_as_the_target_is_scanned(tmp_path, target):
+    project = with_dependencies(tmp_path)
+    assert scan_target(project / target, masker()).has_secrets
+    assert scan_target(target, masker(), root=project).has_secrets          # так же и через MCP
+
+
+def test_a_long_list_of_skipped_folders_is_cut(tmp_path):
+    for number in range(14):
+        (tmp_path / f"m{number:02}" / "dist").mkdir(parents=True)
+    note = next(n for n in scan_target(tmp_path, masker()).not_checked if "зависимостей" in n)
+    assert "и ещё 4" in note
+
+
+def test_cli_flag_includes_dependencies(tmp_path, capsys):
+    project = with_dependencies(tmp_path / "p")
+    options = ["--config", str(config(tmp_path))]
+    main([str(project), *options])
+    assert "web/node_modules/lib/a.env" not in capsys.readouterr().out
+    main([str(project), "--include-deps", *options])
+    assert "web/node_modules/lib/a.env" in capsys.readouterr().out

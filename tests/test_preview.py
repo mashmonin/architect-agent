@@ -29,7 +29,7 @@ def project(tmp_path):
 
 def test_replacements_never_expose_secret_values():
     m = Masker()
-    m.mask("password=Sup3rS3cret mail ivan@x.ru")
+    m.mask("password=Sup3rS3cret\nmail ivan@x.ru")
     assert m.replacements() == [("<SECRET_1>", "SECRET", None), ("<EMAIL_1>", "EMAIL", "ivan@x.ru")]
 
 

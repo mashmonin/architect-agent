@@ -15,6 +15,10 @@ from architect.core.tools import Tool, ToolError, ToolResult
 from architect.core.preview import collect_files
 
 EXIT_CLEAN, EXIT_FOUND, EXIT_ERROR = 0, 1, 2
+# чужой и собранный код: засоряет отчёт; по умолчанию не просматривается (spec 008, ADR 0020)
+DEPENDENCY_DIRS = frozenset({"node_modules", ".git", ".venv", "venv", "vendor", "target", "build", "dist", ".gradle",
+                             "__pycache__"})
+MAX_SKIPPED_SHOWN = 10
 
 
 class ScanError(Exception):
@@ -39,16 +43,20 @@ class ScanReport:
         return any(f.kind == "SECRET" for f in self.findings)
 
 
-def scan_target(target, masker, root=None) -> ScanReport:
-    """Просканировать файл или папку. root — корень проекта: цель обязана лежать внутри (для MCP-сервера)."""
+def scan_target(target, masker, root=None, include_deps=False) -> ScanReport:
+    """Просканировать файл или папку. root — корень проекта: цель обязана лежать внутри (для MCP-сервера).
+
+    include_deps — заходить и в каталоги зависимостей и сборки (DEPENDENCY_DIRS).
+    """
     target = Path(target)
     if root is not None:
         root = Path(root).resolve()
         target = (root / target).resolve()  # абсолютный путь вне root тоже окажется вне
         if not target.is_relative_to(root):
             raise ScanError(f"путь вне директории проекта: {target.name}")
+    skipped = []
     try:
-        files = collect_files(target)
+        files = collect_files(target, frozenset() if include_deps else DEPENDENCY_DIRS, skipped)
     except FileNotFoundError:
         raise ScanError(f"не найден: {target.name}") from None
     base = target if target.is_dir() else target.parent
@@ -61,11 +69,16 @@ def scan_target(target, masker, root=None) -> ScanReport:
         for match in find(text, masker.categories, masker.terms, dsl, code=is_code_file(path)):
             findings.append(Finding(rel, text.count("\n", 0, match.start) + 1, match.kind))
     findings.sort(key=lambda f: (f.path, f.line, f.kind))
-    return ScanReport(len(files), findings, _not_checked(masker))
+    return ScanReport(len(files), findings, _not_checked(masker, sorted(skipped)))
 
 
-def _not_checked(masker):
+def _not_checked(masker, skipped=()):
     notes = []
+    if skipped:
+        shown = ", ".join(skipped[:MAX_SKIPPED_SHOWN])
+        if len(skipped) > MAX_SKIPPED_SHOWN:
+            shown += f" и ещё {len(skipped) - MAX_SKIPPED_SHOWN}"
+        notes.append(f"каталоги зависимостей и сборки: {shown} (просмотреть: --include-deps или указать каталог целью)")
     off = sorted(ALL_CATEGORIES - masker.categories)
     if off:
         notes.append("категории, отключённые в конфиге: " + ", ".join(off))
@@ -118,7 +131,8 @@ SCAN = Tool(
             "name": "scan",
             "description": "Найти чувствительные данные (секреты, email, телефоны, IP, URL, названия и ФИО из словаря) "
                            "в файлах проекта. Возвращает только файл, строку и вид находки, сами значения не показывает. "
-                           "Используй перед чтением файлов проекта, чтобы не подключать секреты к агенту. «Чисто» — не "
+                           "Используй перед чтением файлов проекта, чтобы не подключать секреты к агенту. Каталоги "
+                           "зависимостей и сборки пропускаются, пока не указаны целью. «Чисто» — не "
                            "гарантия: в конце отчёта перечислено, что не проверялись (например, словарь пуст).",
             "parameters": {
                 "type": "object",
@@ -138,13 +152,15 @@ def main(argv=None) -> int:
     parser.add_argument("target", help="файл или папка")
     parser.add_argument("--config", default=None, help="architect.yaml (секция masking); по умолчанию — общий конфиг, если он есть")
     parser.add_argument("--strict", action="store_true", help="считать ошибкой любые находки, а не только секреты")
+    parser.add_argument("--include-deps", action="store_true",
+                        help="просматривать и каталоги зависимостей и сборки (node_modules, build, dist и подобные)")
     args = parser.parse_args(argv)
     try:
         default = default_config_path()
         cfg_path = Path(args.config) if args.config else (default if default.is_file() else None)
         masking = (load_core_config(cfg_path) if cfg_path else CoreConfig()).masking
         masker = build_masker(masking.categories, masking.terms_file, notify=lambda t: print(t, file=sys.stderr))
-        report = scan_target(Path(args.target).expanduser(), masker)
+        report = scan_target(Path(args.target).expanduser(), masker, include_deps=args.include_deps)
     except (ConfigError, MaskingError, ScanError) as e:
         print(f"Ошибка: {e}", file=sys.stderr)
         return EXIT_ERROR

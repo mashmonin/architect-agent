@@ -2,6 +2,7 @@
 
 Значения секретов не печатаются никогда; остальные можно скрыть флагом --no-values.
 """
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,15 +28,26 @@ def _is_text(path):
     return path.suffix.lower() in TEXT_SUFFIXES or path.name == ".env" or path.name.startswith(".env.")
 
 
-def collect_files(target):
-    """Один файл как есть; папка — все текстовые файлы внутри (по расширению и размеру)."""
+def collect_files(target, skip_dirs=frozenset(), skipped=None):
+    """Один файл как есть; папка — все текстовые файлы внутри (по расширению и размеру).
+
+    skip_dirs — имена каталогов внутри цели, в которые не заходить; пропущенные пути складываются в skipped.
+    Сама цель не пропускается: если её указали явно, просматриваем.
+    """
     target = Path(target)
     if target.is_file():
         return [target]
     if not target.is_dir():
         raise FileNotFoundError(f"Не найдено: {target}")
-    return sorted(p for p in target.rglob("*")
-                  if p.is_file() and _is_text(p) and p.stat().st_size <= MAX_FILE_BYTES)
+    found = []
+    for folder, dirs, files in os.walk(target):
+        folder = Path(folder)
+        if skipped is not None:
+            skipped.extend(str((folder / d).relative_to(target)) for d in dirs if d in skip_dirs)
+        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        found.extend(p for p in (folder / name for name in files)
+                     if p.is_file() and _is_text(p) and p.stat().st_size <= MAX_FILE_BYTES)
+    return sorted(found)
 
 
 def preview_file(masker, path):

@@ -48,9 +48,20 @@ _VALUE = r"[^\s\"',;}\]<$][^\s\"',;}\]]*"
 
 
 # ключ=значение: отдельный детектор, потому что литерал нужно отличать от ссылки на значение в коде
+# в кавычках значение длится до такой же кавычки; вторая ветка — когда обратная косая перед кавычкой не экранирует её
+_DOUBLE_QUOTED = r'"(?P<dq>(?:[^"\\\n]|\\.)+|[^"\n]+)"'
+_SINGLE_QUOTED = r"'(?P<sq>(?:''|[^'\\\n]|\\.)+|[^'\n]+)'"
 _KEY_VALUE = re.compile(
     rf"(?i)(?<![\w.-])(?<!\$\{{)(?P<key>{_SENSITIVE_KEY})[\"']?\s*[:=]\s*"
-    rf"(?:(?P<q>[\"'])(?P<quoted>[^\"'\n]+)(?P=q)|(?P<plain>{_VALUE}))")
+    rf"(?:{_DOUBLE_QUOTED}|{_SINGLE_QUOTED}|(?P<plain>{_VALUE}))")
+# строка «ключ — значение»: перед ключом только отступ, пункт списка или export
+_LINE_PREFIX = re.compile(r"[ \t]*(?:-[ \t]+)?(?:export[ \t]+)?[\"']?")
+_COMMENT = re.compile(r"[ \t]#")
+# блок YAML: password: |  — значение лежит на следующих строках с большим отступом
+_BLOCK = re.compile(
+    rf"(?im)^(?P<indent>[ \t]*(?:-[ \t]+)?)[\"']?{_SENSITIVE_KEY}[\"']?[ \t]*:[ \t]*[|>][0-9+-]*(?:[ \t]+#[^\n]*)?[ \t\r]*$")
+_BLOCK_HEADER = re.compile(r"[|>][0-9+-]*")
+_REFERENCE = re.compile(r"<[^<>\n]*>|\$\{[^}\n]*\}|\$\w+")                 # заглушка или переменная — не значение
 _NOT_A_VALUE = {"none", "null", "nil", "true", "false", "undefined", "nan"}
 _DOTTED_CHAIN = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")      # os.environ.get, self.token, config.db.password
 _SENSITIVE_WORD = re.compile(r"(?i)(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)")
@@ -86,11 +97,54 @@ def _is_literal(key, quoted, plain, code):
     return True
 
 
-def _key_value_matches(text, code):
+def _key_value_matches(text, code, lines):
+    """lines — текст из строк «ключ — значение» (не код и не DSL): там значение без кавычек длится до конца строки."""
     for m in _KEY_VALUE.finditer(text):
-        group = "quoted" if m.group("quoted") is not None else "plain"
-        if _is_literal(m.group("key"), m.group("quoted"), m.group("plain"), code):
-            yield Match("SECRET", *m.span(group))
+        group = next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)
+        quoted = None if group == "plain" else m.group(group)
+        if not _is_literal(m.group("key"), quoted, m.group("plain"), code):
+            continue
+        start, end = m.span(group)
+        if lines and group == "plain" and _starts_the_line(text, m):
+            if _BLOCK_HEADER.fullmatch(m.group("plain")):
+                continue  # это начало блока YAML, само значение найдёт _block_matches
+            end = _end_of_value(text, start)
+        yield Match("SECRET", start, end)
+
+
+def _starts_the_line(text, m):
+    if m.group("key").startswith("-"):
+        return False  # --password=x: флаг команды
+    line_start = text.rfind("\n", 0, m.start("key")) + 1
+    return _LINE_PREFIX.fullmatch(text, line_start, m.start("key")) is not None
+
+
+def _end_of_value(text, start):
+    end = text.find("\n", start)
+    end = len(text) if end < 0 else end
+    comment = _COMMENT.search(text, start, end)
+    end = comment.start() if comment else end
+    return start + len(text[start:end].rstrip())
+
+
+def _block_matches(text):
+    for header in _BLOCK.finditer(text):
+        column, position = len(header.group("indent")), header.end() + 1
+        first = last = None
+        while position < len(text):
+            end = text.find("\n", position)
+            end = len(text) if end < 0 else end
+            line = text[position:end].rstrip()
+            if line:
+                indent = len(line) - len(line.lstrip())
+                if indent <= column:
+                    break
+                first = position + indent if first is None else first
+                last = position + len(line)
+            position = end + 1
+        if first is not None and not _REFERENCE.fullmatch(text, first, last):
+            yield Match("SECRET", first, last)
+
 
 _SECRET_PATTERNS = [
     # DSL-пара: "apiKey" "abc123"  -> только значение
@@ -124,8 +178,11 @@ def _is_public_ip(text):
     return not (text.startswith("127.") or text == "0.0.0.0")
 
 
-def _candidates(text, code=False):
-    yield from _key_value_matches(text, code)
+def _candidates(text, code=False, dsl=False):
+    lines = not code and not dsl
+    yield from _key_value_matches(text, code, lines)
+    if lines:
+        yield from _block_matches(text)
     for pattern, group in _SECRET_PATTERNS:
         for m in pattern.finditer(text):
             s, e = m.span(group) if group else m.span()
@@ -178,7 +235,7 @@ def find(text, categories=ALL_CATEGORIES, terms=None, dsl=False, code=False):
     При пересечении побеждает тот, что начинается раньше; при равном начале — длиннее, затем по приоритету.
     """
     wanted = {kind for cat in categories for kind in CATEGORIES[cat]}
-    candidates = list(_candidates(text, code))
+    candidates = list(_candidates(text, code, dsl))
     if terms is not None:
         term_matches = terms.matches(text)
         candidates.extend(_inside_dsl_regions(text, sorted(term_matches, key=lambda m: m.start)) if dsl else term_matches)
