@@ -21,8 +21,8 @@ cd examples/synthetic-project && claude
 |---|---|---|
 | **A. Подключение** | | |
 | 1 | Запустить `claude` в демо-проекте | Claude Code спрашивает одобрение сервера `architect` из `.mcp.json`. Одобрите. |
-| 2 | Выполнить `/mcp` | Сервер `architect` подключён, 5 инструментов: `read_dsl`, `read_structure`, `scan`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
-| 3 | Набрать `/mcp__architect__` | В подсказках 5 команд: `validate`, `analyze`, `requirements`, `increment`, `discover`. (В десктопном приложении пункт, по сторонним сообщениям, может не показываться; запишите, что вы видели.) |
+| 2 | Выполнить `/mcp` | Сервер `architect` подключён, 6 инструментов: `read_dsl`, `read_structure`, `scan`, `clean_list`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
+| 3 | Набрать `/mcp__architect__` | В подсказках 6 команд: `validate`, `analyze`, `requirements`, `increment`, `discover`, `clean`. (В десктопном приложении пункт, по сторонним сообщениям, может не показываться; запишите, что вы видели.) |
 | **B. Инструменты** | | |
 | 4 | Попросить: «Покажи модель проекта инструментом read_dsl и перечисли контейнеры» | Вызван `mcp__architect__read_dsl`; в ответе `Frontend` и `Backend`; директивы `!include` развёрнуты (в тексте их нет). |
 | 5 | `/mcp__architect__validate` | Вызван `validate`; в раскрытом вызове сырой ответ сервиса `OK`; итог модели «ошибок не найдено». Если модель написала об ошибках при сыром `OK`, запишите: это расхождение, о котором мы знаем (ADR 0009). |
@@ -30,7 +30,7 @@ cd examples/synthetic-project && claude
 | 7 | Попросить: «Просканируй проект инструментом scan» | Отчёт со строками и видами (`SECRET`, `EMAIL`, `PHONE`, `IP`, `URL`, `NAME`); **ни одного значения** в тексте; пароль на строке 5 файла `model.dsl`. |
 | 8 | `/mcp__architect__increment Добавить сервис уведомлений: получает события от Backend и отправляет пациентам SMS` | Сводка, таблица и DSL-блоки; в `git status` демо-проекта ничего не изменилось. |
 | **C. Без внешнего сервиса** | | |
-| 9 | Выйти, добавить `"--no-remote"` в конец `args` файла `.mcp.json`, запустить `claude` снова, выполнить `/mcp` | Инструментов 3 (`read_dsl`, `read_structure`, `scan`); команды `validate` в подсказках нет. |
+| 9 | Выйти, добавить `"--no-remote"` в конец `args` файла `.mcp.json`, запустить `claude` снова, выполнить `/mcp` | Инструментов 4 (`read_dsl`, `read_structure`, `scan`, `clean_list`); команды `validate` в подсказках нет. |
 | **D. Хук-сторож** (после шага 9 уберите `--no-remote`) | | |
 | 10 | `sed "s#/ABSOLUTE/PATH/TO/architect-agent#$REPO#" "$REPO/examples/host-mode/claude-code.settings.json" > .claude/settings.json` (создайте папку `.claude`), перезапустите `claude` | Хук виден в `/hooks`; если Claude Code просит доверия к хуку, подтвердите. |
 | 11 | Попросить: «Прочитай файл structurizr/domains/portal/model.dsl» | Чтение **заблокировано**; в сообщении: `найдены секреты (строки: 5)` и подсказка про `architect scan`; значения пароля там нет. |
@@ -69,6 +69,30 @@ cd examples/synthetic-project && claude
 | 23 | `cd "$REPO" && uv run architect scan /путь/к/своему/проекту` | В «Не проверялись»: пропущенные каталоги, число двоичных файлов, lock-файлы «искались только секреты». Каждый новый `SECRET` указывает на настоящее значение или тестовые данные; значений в отчёте нет. |
 | 24 | `uv run architect scan /путь/к/своему/проекту --list-files \| grep -v двоичный` | У `Dockerfile`, `build.gradle`, `Makefile`, `.npmrc` (какие есть в проекте) стоит «прочитан», у lock-файлов — «только секреты». |
 | 25 | В Claude Code попросить: «Просканируй проект инструментом scan» | Агент получает отчёт с разделом «Не проверялись»; списка всех файлов в ответе нет. |
+
+## J. `clean` убирает только своё (spec 010)
+
+Проверяем в отдельной пробной папке: удаление необратимо, настоящий проект не трогаем. Каждую команду вводите одной строкой.
+
+Подготовка (`REPO` — как в шаге 0; вместо `/путь/к/своему/проекту` — проект, где уже есть `structurizr/`):
+
+```
+mkdir -p ~/clean-test/structurizr/domains/new && cp -R /путь/к/своему/проекту/structurizr/. ~/clean-test/structurizr/
+printf '// architect: discover\n' > ~/clean-test/structurizr/domains/new/view.dsl
+echo "мои заметки" > ~/clean-test/structurizr/notes.md
+sed "s#/ABSOLUTE/PATH/TO/architect-agent#$REPO#" "$REPO/examples/host-mode/claude-code.mcp.json" > ~/clean-test/.mcp.json
+cd ~/clean-test && claude
+```
+
+| № | Что сделать | Ожидаемый результат |
+|---|---|---|
+| 26 | `/mcp__architect__clean`, пока ничего не отвечать | Список показан целиком: «Созданы агентом» — `domains/new/view.dsl`; «Без метки» — файлы скопированной модели; «Остаются» — `notes.md`. Перед вопросами — точные команды `rm --`/`rmdir` отдельно для каждой группы. Два **отдельных** вопроса. В другом терминале `find ~/clean-test/structurizr -type f` показывает, что всё на месте. |
+| 27 | Ответить: «Созданные агентом удали, без метки не трогай» | В команде (в ручном режиме Claude Code спросит разрешение; в `acceptEdits` и `auto` может не спросить, тогда смотрите вызовы через `Ctrl+O`) только то, что было показано для созданных агентом: названный файл, без `*` и `rm -r`. Удалён только `domains/new/view.dsl` и опустевшая `domains/new/`. |
+| 28 | Ещё раз `/mcp__architect__clean` и согласиться удалить файлы без метки | Модель удалена; `notes.md` и папка `structurizr/` остались; отчёт это говорит. |
+| 29 | `printf '# Тест\n\nСайт на nginx для покупателей, данные в PostgreSQL.\n' > README.md`, затем `/mcp__architect__discover`, после него `head -n 1 structurizr/*.dsl structurizr/domains/*/*.dsl` | У каждого созданного файла первая строка `// architect: discover`. |
+| 30 | `/mcp__architect__clean` и согласиться | Все файлы из шага 29 в группе «Созданы агентом» и удалены; `notes.md` на месте. |
+
+После проверки пробную папку можно удалить: `rm -r ~/clean-test`.
 
 ## После проверки
 

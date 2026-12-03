@@ -347,3 +347,13 @@ def test_clean_prompt_names_the_sections_the_tool_really_prints(tmp_path):
     for section_name in ("Созданы агентом", "Без метки", "Остаются", "Не удаляются"):
         assert section_name in shown and f"«{section_name}»" in prompt
 
+
+def test_clean_prompt_shows_the_exact_commands_before_asking():
+    text = prompts.load_prompt("clean")
+    order = [text.index(mark) for mark in ("**дословно**", "**До вопросов** покажи точные команды", "Задай вопросы",
+                                           "Выполни только показанные команды")]
+    assert order == sorted(order)
+    for kept in ("«Команды: созданные агентом»", "«Команды: без метки»", "ничего не запускай", "она может и не спросить",
+                 "новые команды и спроси заново"):
+        assert kept in text, kept
+
