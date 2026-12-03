@@ -82,6 +82,11 @@ def test_every_file_kind_named_in_the_prompt_is_supported_by_the_tool():
         assert parser_for(pattern.replace("*", "")), pattern
 
 
+def test_discover_does_not_treat_an_empty_setting_as_a_link():
+    text = prompts.load_prompt("discover")
+    assert "Название настройки само по себе не доказывает связь" in text and "из списка `empty`" in text
+
+
 def test_routes_do_not_accept_host_only_commands(tmp_path):
     path = tmp_path / "architect.yaml"
     path.write_text("default_model: m\nroutes:\n  discover:\n    model: x\n", encoding="utf-8")

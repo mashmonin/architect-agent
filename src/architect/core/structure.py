@@ -212,6 +212,9 @@ def _service(name, body, all_services, declared_volumes, out):
     refers, schemes = _hints(pairs, [s for s in all_services if s != name])
     lists["refers_to"], lists["schemes"] = out.names(refers), schemes
     result.update({k: v for k, v in lists.items() if v})
+    empty = out.names(n for n, v in pairs if v == "" and isinstance(n, str) and not _SECRET_KEY.search(n))
+    if empty:
+        result["empty"] = empty
     return result
 
 
@@ -419,6 +422,7 @@ class _Keys:
 
     def __init__(self, out):
         self.out, self.keys, self.schemes, self.skipped = out, {}, {}, 0
+        self.empty, self.filled = {}, set()
 
     def clean(self, key):
         cleaned = self.out.clean(key, _KEY) if isinstance(key, str) and not _looks_random(key) else None
@@ -426,8 +430,12 @@ class _Keys:
             self.skipped += 1
         return cleaned
 
-    def add(self, path, value=None):
+    def add(self, path, value):
         self.keys[path] = None
+        if value in (None, "", [], {}) and not _SECRET_KEY.search(path):
+            self.empty[path] = None
+        else:
+            self.filled.add(path)
         if isinstance(value, str):
             # у Spring значение по умолчанию пишется как ${ИМЯ:значение}
             resolved = _split_interpolations(re.sub(r"^(?:\$\{[\w.\-]+:-?)+", "", value.strip()))[1]
@@ -439,6 +447,9 @@ class _Keys:
         result = {"keys": list(self.keys)}
         if self.schemes:
             result["schemes"] = self.schemes
+        empty = [path for path in self.empty if path not in self.filled]  # в списках ключ повторяется
+        if empty:
+            result["empty"] = empty
         if self.skipped:
             result["skipped"] = self.skipped
         return result
