@@ -44,8 +44,8 @@ class Match:
 # ---- секреты ----
 _SECRET_WORDS = (r"password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key"
                  r"|signing[_-]?key|encryption[_-]?key|credentials?")
-# «pass» — только отдельной частью имени (DB_PASS, mail.pass), не в словах bypass и compass
-_SENSITIVE_KEY = rf"[\w.-]*(?:{_SECRET_WORDS}|(?<=[_.-])pass)"
+# «pass» — только отдельной частью имени (DB_PASS, mail.pass), не в словах bypass и compass и не в on_pass («при успехе»)
+_SENSITIVE_KEY = rf"[\w.-]*(?:{_SECRET_WORDS}|(?<=[_.-])(?<!\bon[_.-])pass)"
 # значение не должно быть уже заглушкой (<...>) или переменной (${...}) — так маскирование идемпотентно
 _VALUE = r"[^\s\"',;}\]<$][^\s\"',;}\]]*"
 
@@ -151,15 +151,19 @@ def _block_matches(text):
 
 # ---- особые записи (spec 008, группа C) ----
 # значение по умолчанию: ${ИМЯ:значение}, ${ИМЯ:-значение}; :? и :+ — сообщение и замена, не значение
-_DEFAULT = r"\$\{(?P<name>[\w.-]+):(?:[-=]|(?![-=?+]))(?P<v>[^}\s$<{][^}\s]*)\}"
+# значение не заходит в следующее «${»: иначе на незакрытых скобках время растёт квадратично
+_DEFAULT = r"\$\{(?P<name>[\w.-]+):(?:[-=]|(?![-=?+]))(?P<v>[^}\s$<{](?:(?!\$\{)[^}\s])*)\}"
 _NAMED_DEFAULT = re.compile(_DEFAULT)
 _KEYED_DEFAULT = re.compile(rf"(?i)(?<![\w.-]){_SENSITIVE_KEY}[\"']?[ \t]*[:=][ \t]*[\"']?{_DEFAULT}")
 _SUBSTRING = re.compile(r"\d{1,2}(?::\d{1,3})?")                              # ${TOKEN:0:8}
-_XML = re.compile(r"<(?P<tag>[A-Za-z_][\w.:-]*)(?:[ \t][^<>\n]*)?>[ \t]*(?P<v>[^<>\n]*[^<>\s])[ \t]*</(?P=tag)>")
+# пробелы вокруг значения срезаются в коде: соседние повторы в шаблоне давали бы квадратичный перебор
+_XML = re.compile(r"<(?P<tag>[A-Za-z_][\w.:-]*)(?:[ \t][^<>\n]*)?>(?P<v>[^<>\n]+)</(?P=tag)>")
 _FLAG = re.compile(rf"""(?i)(?<![\w-])--(?P<key>{_SENSITIVE_KEY})[ \t]+"""
                    rf"""(?:"(?P<dq>[^"\n]+)"|'(?P<sq>[^'\n]+)'|(?P<plain>[^\s"'<$-][^\s"']*))""")
 _NOT_AFTER_FLAG = ("/", "./", "../", "~", "id=")                                # путь к файлу; docker --secret id=…
-_CURL = re.compile(r"""\bcurl\b(?:\\\r?\n|[^\n|])*?(?<!\S)(?:-[A-Za-z]*u[ \t]*|--user(?:[ \t]+|=))"""
+# curl разбирается за один проход: перенос строки с «\\», конец команды, слово curl и ключ пользователя
+_CURL = re.compile(r"""(?P<cont>\\\r?\n)|(?P<stop>[\n|])|(?P<curl>\bcurl\b)"""
+                   r"""|(?<!\S)(?:-[A-Za-tv-z]*u[ \t]*|--user(?:[ \t]+|=))"""
                    r"""(?:"[^"\s:]+:(?P<dq>[^"\n$<{][^"\n]*)"|'[^'\s:]+:(?P<sq>[^'\n$<{][^'\n]*)'"""
                    r"""|[^\s:"']+:(?P<plain>[^\s"'$<{][^\s"']*))""")
 _BASIC = re.compile(r"""(?i)\bAuthorization["']?[ \t]*[:=][ \t]*["']?Basic[ \t]+(?P<v>[A-Za-z0-9+/]{8,}={0,2})""")
@@ -198,6 +202,19 @@ def _is_basic_credentials(token):
         return False  # слово вроде «authentication», а не base64 от «имя:пароль»
 
 
+def _curl_matches(text):
+    inside = False  # после слова curl и до конца команды
+    for m in _CURL.finditer(text):
+        if m.group("curl"):
+            inside = True
+        elif m.group("stop"):
+            inside = False
+        elif inside and not m.group("cont"):
+            group = next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)
+            if not _is_placeholder_word(m.group(group)):
+                yield Match("SECRET", *m.span(group))
+
+
 def _special_matches(text, code):
     for m in _NAMED_DEFAULT.finditer(text):
         if _is_sensitive_name(m.group("name")) and _is_default_literal(m.group("v")):
@@ -205,20 +222,19 @@ def _special_matches(text, code):
     for m in _KEYED_DEFAULT.finditer(text):
         if _is_default_literal(m.group("v")):
             yield Match("SECRET", *m.span("v"))
-    for m in _CURL.finditer(text):
-        group = next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)
-        if not _is_placeholder_word(m.group(group)):
-            yield Match("SECRET", *m.span(group))
+    yield from _curl_matches(text)
     for m in _BASIC.finditer(text):
         if _is_basic_credentials(m.group("v")):
             yield Match("SECRET", *m.span("v"))
     if code:
         return  # в коде это разметка JSX и строки справки
     for m in _XML.finditer(text):
-        value = m.group("v")
-        if _is_sensitive_name(m.group("tag")) and value.lower() not in _NOT_A_VALUE \
+        raw = m.group("v")
+        value = raw.strip()
+        if value and _is_sensitive_name(m.group("tag")) and value.lower() not in _NOT_A_VALUE \
                 and not _is_placeholder_word(value) and _is_literal(m.group("tag"), value, None, False):
-            yield Match("SECRET", *m.span("v"))
+            start = m.start("v") + len(raw) - len(raw.lstrip())
+            yield Match("SECRET", start, start + len(value))
     for m in _FLAG.finditer(text):
         if _is_flag_value(m):
             yield Match("SECRET", *m.span(next(g for g in ("dq", "sq", "plain") if m.group(g) is not None)))

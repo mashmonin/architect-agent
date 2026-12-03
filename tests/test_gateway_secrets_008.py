@@ -295,3 +295,27 @@ def test_special_forms_mask_and_unmask(text):
 ])
 def test_placeholder_words_in_documentation_are_not_secrets(text):
     assert secrets(text) == [], text
+
+
+@pytest.mark.parametrize("text", ['on_pass: "next"', "on_pass: next", "steps.on-pass=allow"])
+def test_on_pass_is_a_pipeline_transition_not_a_password(text):
+    assert secrets(text) == [] and secrets(text, code=True) == []
+
+
+@pytest.mark.parametrize("name", ["session_pass", "admin_on_call_pass", "carbon.pass"])
+def test_other_names_with_on_inside_are_still_recognised(name):
+    assert secrets(f"{name}=Fk9Q") == ["Fk9Q"]
+
+
+def test_curl_password_is_found_however_far_from_the_word_curl():
+    assert secrets("curl " + "-H x " * 2000 + "-u admin:Fk9Qtail x") == ["Fk9Qtail"]
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("curl x | grep y\ncurl -u admin:Fk9Qtail x", ["Fk9Qtail"]),
+    ("curl x\nsort -u a:b", []),
+    ("<password>  Fk9Q tail  </password>", ["Fk9Q tail"]),
+    ("url: ${DB_PASSWORD:Fk9Q${X}", []),
+])
+def test_edges_of_the_linear_rules(text, expected):
+    assert secrets(text) == expected
