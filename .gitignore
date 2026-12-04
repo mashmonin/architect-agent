@@ -15,3 +15,6 @@ examples/synthetic-project/.claude/
 # служебные файлы Structurizr, которые контейнер-просмотрщик создаёт в папках проектов
 **/structurizr/workspace.json
 **/structurizr/.structurizr/
+
+# локальные заметки и схемы, не публикуются
+docs/local/
