@@ -3,6 +3,7 @@
 default_model, api_base и routes — только автономный режим, см. architect.cli.config.
 """
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,8 +55,55 @@ class CoreConfig:
     mcp: McpConfig | None = None  # нет секции — MCP Structurizr не используется
 
 
-def read_config_file(path) -> dict:
-    """Прочитать yaml-файл конфигурации как словарь (пустой файл — пустой словарь)."""
+LOCAL_NAME = "architect.local.yaml"  # машинный слой рядом с архитектурным конфигом, в .gitignore (spec 011, ADR 0023)
+_WINDOWS_DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
+
+
+def is_machine_path(value) -> bool:
+    """Значение привязано к машине: абсолютный путь, домашняя папка (`~`, /Users/, /home/) или диск Windows.
+
+    Обычное имя команды (`npx`) и относительный путь переносимы.
+    """
+    if not isinstance(value, str):
+        return False
+    return (value.startswith(("/", "~", "\\\\")) or bool(_WINDOWS_DRIVE.match(value))
+            or "/Users/" in value or "/home/" in value)
+
+
+def machine_values(data, prefix="") -> list:
+    """[(ключ через точку, значение)] для всех строк со машинными путями в разобранном конфиге; в списках ключ — индекс."""
+    if isinstance(data, dict):
+        items = data.items()
+    elif isinstance(data, list):
+        items = enumerate(data)
+    else:
+        return [(prefix, data)] if is_machine_path(data) else []
+    found = []
+    for key, value in items:
+        found += machine_values(value, f"{prefix}.{key}" if prefix else str(key))
+    return found
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    """Новый словарь: значения из override главнее; вложенные словари сливаются по ключам, остальное заменяется."""
+    result = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+def local_config_path(path) -> Path:
+    """Где лежит машинный слой для конфига `path`: рядом с ним; у встроенного конфига — в текущей папке."""
+    path = Path(path)
+    folder = Path.cwd() if path.resolve() == DEFAULT_CONFIG.resolve() else path.parent
+    return folder / LOCAL_NAME
+
+
+def read_single_file(path) -> dict:
+    """Прочитать один yaml-файл как словарь (пустой файл — пустой словарь), без слоёв."""
     path = Path(path)
     if not path.is_file():
         raise ConfigError(f"Конфиг не найден: {path}")
@@ -65,6 +113,15 @@ def read_config_file(path) -> dict:
         raise ConfigError(f"Не удалось разобрать {path}: {e}") from e
     if not isinstance(data, dict):
         raise ConfigError(f"Конфиг {path} должен быть словарём «ключ: значение»")
+    return data
+
+
+def read_config_file(path) -> dict:
+    """Конфиг как словарь: переносимый файл, поверх него `architect.local.yaml`, если он есть."""
+    data = read_single_file(path)
+    local = local_config_path(path)
+    if local.is_file() and local.resolve() != Path(path).resolve():
+        data = deep_merge(data, read_single_file(local))
     return data
 
 

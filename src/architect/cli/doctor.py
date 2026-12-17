@@ -16,7 +16,8 @@ from architect.cli import llm
 from architect.cli.config import PROXY_PREFIX, load_config
 from architect.cli.env import load_env
 from architect.cli.router import call_kwargs
-from architect.core.config import ConfigError, config_base_dir
+from architect.core.config import (ConfigError, DEFAULT_CONFIG, LOCAL_NAME, config_base_dir, local_config_path,
+                                   machine_values, read_single_file)
 from architect.core.gateway import MaskingError, build_masker
 from architect.core.mcp_client import McpSession
 from architect.core.prompts import COMMANDS, load_prompt
@@ -69,7 +70,7 @@ def run_doctor(cfg, *, config_path=None, environ=None, ping=False, remote=False,
     environ = os.environ if environ is None else environ
     result = []
     if config_path:
-        result.append(Check("ok", "Конфиг", str(config_path)))
+        result.append(_check_config(config_path))
     result.append(_check_env(env_loaded, env_files))
     for model, role in _models_with_roles(cfg):
         result.append(_check_model(cfg, model, role, role == "по умолчанию", environ, ping, http_get, tcp_check, chat))
@@ -77,6 +78,24 @@ def run_doctor(cfg, *, config_path=None, environ=None, ping=False, remote=False,
     result.append(_check_mcp(cfg, which, remote, open_remote))
     result.append(_check_prompts())
     return result
+
+
+def _check_config(config_path):
+    """Какой конфиг найден, есть ли машинный слой и нет ли машинных путей в переносимом файле (spec 011)."""
+    path = Path(config_path)
+    local = local_config_path(path)
+    layers = f"{path} + {LOCAL_NAME}" if local.is_file() and local.resolve() != path.resolve() else str(path)
+    if path.resolve() == DEFAULT_CONFIG.resolve():
+        return Check("ok", "Конфиг", f"{layers} (встроенный)")
+    try:
+        machine = machine_values(read_single_file(path))
+    except ConfigError:
+        return Check("ok", "Конфиг", layers)  # ошибки разбора показывает загрузка конфига
+    if not machine:
+        return Check("ok", "Конфиг", layers)
+    keys = ", ".join(key for key, _ in machine)
+    return Check("warn", "Конфиг", f"{layers}; машинные пути в переносимом файле: {keys}",
+                 f"Перенесите эти значения в {local} (он в .gitignore): архитектурный конфиг должен работать на любой машине")
 
 
 def _check_env(env_loaded, env_files):
@@ -171,17 +190,20 @@ def _check_masking(cfg):
 def _check_mcp(cfg, which, remote, open_remote):
     if cfg.mcp is None:
         return Check("ok", "MCP Structurizr", "не используется (нет секции mcp)")
-    if not which(cfg.mcp.command):
+    found = which(cfg.mcp.command)
+    if not found:
         return Check("warn", "MCP Structurizr", f"команда {cfg.mcp.command} не найдена: validate и inspect будут недоступны",
-                     "Установите Node.js (нужен npx) или уберите секцию mcp")
+                     "Установите Node.js (нужен npx) или уберите секцию mcp. Если команда есть, но не в PATH, укажите "
+                     f"полный путь в {LOCAL_NAME}: mcp.structurizr.command (не в architect.yaml)")
+    where = f"{cfg.mcp.command} → {found}"
     if not remote:
-        return Check("ok", "MCP Structurizr", f"команда {cfg.mcp.command} найдена (удалённый сервис не проверялся; --remote)")
+        return Check("ok", "MCP Structurizr", f"{where} (удалённый сервис не проверялся; --remote)")
     try:
         tools = open_remote(cfg.mcp)
     except Exception as e:
-        return Check("warn", "MCP Structurizr", f"рукопожатие не удалось ({type(e).__name__})",
+        return Check("warn", "MCP Structurizr", f"{where}; рукопожатие не удалось ({type(e).__name__})",
                      "Нужен доступ в интернет к mcp.structurizr.com; без него validate и inspect недоступны")
-    return Check("ok", "MCP Structurizr", f"сервис отвечает, инструменты: {', '.join(tools)}")
+    return Check("ok", "MCP Structurizr", f"{where}; сервис отвечает, инструменты: {', '.join(tools)}")
 
 
 def _check_prompts():

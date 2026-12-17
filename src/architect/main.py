@@ -16,6 +16,9 @@ def main(argv=None) -> int:
     if argv and argv[0] == "init":  # создать architect.yaml в текущей папке: ядро, LiteLLM не нужен
         from architect.core.init import main as init_main
         return init_main(argv[1:])
+    if argv and argv[0] == "setup":  # подключение сервера к хосту: ядро, LiteLLM не нужен
+        from architect.cli.setup import main as setup_main
+        return setup_main(argv[1:])
     if argv and argv[0] == "guard":  # хук-сторож для Claude Code: ядро, LiteLLM не нужен
         from architect.core.guard import main as guard_main
         return guard_main(argv[1:])

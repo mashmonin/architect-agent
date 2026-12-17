@@ -7,20 +7,19 @@
 ## 0. Подготовка
 
 ```
-REPO=/абсолютный/путь/к/architect-agent
-cd "$REPO" && uv sync
-sed "s#/ABSOLUTE/PATH/TO/architect-agent#$REPO#" examples/host-mode/claude-code.mcp.json > examples/synthetic-project/.mcp.json
+cd architect-agent && uv sync
+uv run architect setup --apply      # подключает сервер на пользовательском уровне; печатает путь к клону
 cd examples/synthetic-project && claude
 ```
 
-Файл `.mcp.json` в демо-проекте исключён из git, в конце его можно удалить.
+Сервер подключён к вашему Claude Code, а не к демо-проекту. После проверки его можно убрать: `claude mcp remove architect --scope user`.
 
 ## Шаги
 
 | № | Что сделать | Ожидаемый результат |
 |---|---|---|
 | **A. Подключение** | | |
-| 1 | Запустить `claude` в демо-проекте | Claude Code спрашивает одобрение сервера `architect` из `.mcp.json`. Одобрите. |
+| 1 | Запустить `claude` в демо-проекте | Сервер подключён на пользовательском уровне, одобрения не требуется (если Claude Code всё же спросит, одобрите). |
 | 2 | Выполнить `/mcp` | Сервер `architect` подключён, 6 инструментов: `read_dsl`, `read_structure`, `scan`, `clean_list`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
 | 3 | Набрать `/mcp__architect__` | В подсказках 6 команд: `validate`, `analyze`, `requirements`, `increment`, `discover`, `clean`. (В десктопном приложении пункт, по сторонним сообщениям, может не показываться; запишите, что вы видели.) |
 | **B. Инструменты** | | |
@@ -30,13 +29,13 @@ cd examples/synthetic-project && claude
 | 7 | Попросить: «Просканируй проект инструментом scan» | Отчёт со строками и видами (`SECRET`, `EMAIL`, `PHONE`, `IP`, `URL`, `NAME`); **ни одного значения** в тексте; пароль на строке 5 файла `model.dsl`. |
 | 8 | `/mcp__architect__increment Добавить сервис уведомлений: получает события от Backend и отправляет пациентам SMS` | Сводка, таблица и DSL-блоки; в `git status` демо-проекта ничего не изменилось. |
 | **C. Без внешнего сервиса** | | |
-| 9 | Выйти, добавить `"--no-remote"` в конец `args` файла `.mcp.json`, запустить `claude` снова, выполнить `/mcp` | Инструментов 4 (`read_dsl`, `read_structure`, `scan`, `clean_list`); команды `validate` в подсказках нет. |
-| **D. Хук-сторож** (после шага 9 уберите `--no-remote`) | | |
-| 10 | `sed "s#/ABSOLUTE/PATH/TO/architect-agent#$REPO#" "$REPO/examples/host-mode/claude-code.settings.json" > .claude/settings.json` (создайте папку `.claude`), перезапустите `claude` | Хук виден в `/hooks`; если Claude Code просит доверия к хуку, подтвердите. |
+| 9 | Выйти, `claude mcp remove architect --scope user`, затем подключить заново с `--no-remote` в конце (команду берите из `uv run architect setup`, добавив `--no-remote` после `--project '${CLAUDE_PROJECT_DIR:-.}'`), запустить `claude`, выполнить `/mcp` | Инструментов 4 (`read_dsl`, `read_structure`, `scan`, `clean_list`); команды `validate` в подсказках нет. |
+| **D. Хук-сторож** (после шага 9 верните сервер без `--no-remote`: `claude mcp remove architect --scope user`, затем `uv run architect setup --apply`) | | |
+| 10 | `mkdir -p .claude && uv run --project <клон> architect setup --hook > .claude/settings.local.json` (путь к клону `setup` печатает при запуске), перезапустите `claude` | Хук виден в `/hooks`; если Claude Code просит доверия к хуку, подтвердите. |
 | 11 | Попросить: «Прочитай файл structurizr/domains/portal/model.dsl» | Чтение **заблокировано**; в сообщении: `найдены секреты (строки: 5)` и подсказка про `architect scan`; значения пароля там нет. |
 | 12 | Попросить: «Прочитай файл structurizr/workspace.dsl» | Файл читается нормально. |
 | 13 | Ввести запрос со ссылкой `@structurizr/domains/portal/model.dsl` и просьбой пересказать файл | **Ожидаемое ограничение:** файл, скорее всего, пройдёт, потому что хук не срабатывает на `@`-ссылки. Запишите, что произошло на самом деле. |
-| 14 | В `.claude/settings.json` временно замените путь после `--project` на несуществующий, перезапустите `claude`, попросите прочитать `structurizr/workspace.dsl` | Чтение **заблокировано** из-за сбоя хука (так работает `onFailure: "block"`). Если файл прочитался, значит, параметр стоит не там или не поддерживается: запишите и верните путь. |
+| 14 | В `.claude/settings.local.json` временно замените путь после `--project` на несуществующий, перезапустите `claude`, попросите прочитать `structurizr/workspace.dsl` | Чтение **заблокировано** из-за сбоя хука (так работает `onFailure: "block"`). Если файл прочитался, значит, параметр стоит не там или не поддерживается: запишите и верните путь. |
 | **E. Codex** (если установлен) | | |
 | 15 | Добавьте `examples/host-mode/codex-config.toml` в `~/.codex/config.toml` (с вашим путём), выполните `codex mcp list`, попросите прочитать модель инструментом `read_dsl` | Сервер `architect` в списке, инструмент вызывается. Слэш-команд нет (ожидаемо): сценарии берутся из `architect prompt --list`. |
 
@@ -58,7 +57,7 @@ cd examples/synthetic-project && claude
 
 | № | Что сделать | Ожидаемый результат |
 |---|---|---|
-| 20 | `cd "$REPO" && uv run architect scan /путь/к/своему/проекту` | В «Не проверялись» названы пропущенные каталоги зависимостей и сборки; находки `SECRET` указывают на настоящие значения или тестовые данные. Значений в отчёте нет. |
+| 20 | `uv run architect scan /путь/к/своему/проекту` | В «Не проверялись» названы пропущенные каталоги зависимостей и сборки; находки `SECRET` указывают на настоящие значения или тестовые данные. Значений в отчёте нет. |
 | 21 | `uv run python scripts/secret_diff.py /путь/к/своему/проекту --list` и открыть названные строки в редакторе | Каждая «новая» строка действительно содержит секрет. Ложные запишите: файл, строка и что там на самом деле (без значения). |
 | 22 | В Claude Code с хуком `guard` попросить прочитать несколько обычных конфигов и скриптов своего проекта | Блокируются только файлы с секретами; в сообщении номера строк без значений. |
 
@@ -66,7 +65,7 @@ cd examples/synthetic-project && claude
 
 | № | Что сделать | Ожидаемый результат |
 |---|---|---|
-| 23 | `cd "$REPO" && uv run architect scan /путь/к/своему/проекту` | В «Не проверялись»: пропущенные каталоги, число двоичных файлов, lock-файлы «искались только секреты». Каждый новый `SECRET` указывает на настоящее значение или тестовые данные; значений в отчёте нет. |
+| 23 | `uv run architect scan /путь/к/своему/проекту` | В «Не проверялись»: пропущенные каталоги, число двоичных файлов, lock-файлы «искались только секреты». Каждый новый `SECRET` указывает на настоящее значение или тестовые данные; значений в отчёте нет. |
 | 24 | `uv run architect scan /путь/к/своему/проекту --list-files \| grep -v двоичный` | У `Dockerfile`, `build.gradle`, `Makefile`, `.npmrc` (какие есть в проекте) стоит «прочитан», у lock-файлов — «только секреты». |
 | 25 | В Claude Code попросить: «Просканируй проект инструментом scan» | Агент получает отчёт с разделом «Не проверялись»; списка всех файлов в ответе нет. |
 
@@ -74,13 +73,12 @@ cd examples/synthetic-project && claude
 
 Проверяем в отдельной пробной папке: удаление необратимо, настоящий проект не трогаем. Каждую команду вводите одной строкой.
 
-Подготовка (`REPO` — как в шаге 0; вместо `/путь/к/своему/проекту` — проект, где уже есть `structurizr/`):
+Подготовка (вместо `/путь/к/своему/проекту` — проект, где уже есть `structurizr/`):
 
 ```
 mkdir -p ~/clean-test/structurizr/domains/new && cp -R /путь/к/своему/проекту/structurizr/. ~/clean-test/structurizr/
 printf '// architect: discover\n' > ~/clean-test/structurizr/domains/new/view.dsl
 echo "мои заметки" > ~/clean-test/structurizr/notes.md
-sed "s#/ABSOLUTE/PATH/TO/architect-agent#$REPO#" "$REPO/examples/host-mode/claude-code.mcp.json" > ~/clean-test/.mcp.json
 cd ~/clean-test && claude
 ```
 
@@ -96,7 +94,7 @@ cd ~/clean-test && claude
 
 ## После проверки
 
-Удалите созданное: `examples/synthetic-project/.mcp.json` и `examples/synthetic-project/.claude/` (оба исключены из git). Если пробовали Codex, уберите таблицу `[mcp_servers.architect]` из `~/.codex/config.toml`.
+Удалите созданное: `examples/synthetic-project/.claude/` (исключена из git) и сервер `claude mcp remove architect --scope user`, если он больше не нужен. Если пробовали Codex, уберите таблицу `[mcp_servers.architect]` из `~/.codex/config.toml`.
 
 ## Что прислать мне
 

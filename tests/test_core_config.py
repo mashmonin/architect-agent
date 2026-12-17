@@ -74,3 +74,48 @@ def test_core_config_does_not_load_the_cli_side(module):
             "assert not bad, bad")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr[-300:]
+
+
+# --- слой architect.local.yaml (spec 011, задача 1) ---
+
+from architect.core.config import deep_merge, is_machine_path, local_config_path, read_config_file  # noqa: E402
+
+
+def test_local_layer_wins_and_merges_nested_sections(tmp_path):
+    main = write(tmp_path, "mcp:\n  structurizr:\n    command: npx\n    timeout: 5\n")
+    (tmp_path / "architect.local.yaml").write_text("mcp:\n  structurizr:\n    command: node\n", encoding="utf-8")
+    cfg = load_core_config(main)
+    assert cfg.mcp.command == "node" and cfg.mcp.timeout == 5  # command заменён, timeout остался
+
+
+def test_no_local_file_means_plain_config(tmp_path):
+    cfg = load_core_config(write(tmp_path, "mcp:\n  structurizr:\n    command: npx\n"))
+    assert cfg.mcp.command == "npx"
+
+
+def test_broken_local_file_is_a_clear_error(tmp_path):
+    main = write(tmp_path, "")
+    (tmp_path / "architect.local.yaml").write_text("mcp: [oops\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="architect.local.yaml"):
+        read_config_file(main)
+
+
+def test_local_path_is_next_to_config_and_in_cwd_for_the_builtin_one(tmp_path, monkeypatch):
+    assert local_config_path(tmp_path / "architect.yaml") == tmp_path / "architect.local.yaml"
+    monkeypatch.chdir(tmp_path)
+    assert local_config_path(DEFAULT_CONFIG) == tmp_path / "architect.local.yaml"
+
+
+def test_deep_merge_does_not_change_inputs_and_replaces_lists():
+    base, over = {"a": {"x": 1, "y": [1]}, "b": 1}, {"a": {"y": [2]}, "c": 3}
+    assert deep_merge(base, over) == {"a": {"x": 1, "y": [2]}, "b": 1, "c": 3}
+    assert base == {"a": {"x": 1, "y": [1]}, "b": 1}
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("npx", False), ("uv", False), ("./bin/npx", False), ("-y", False), ("https://x.example/mcp", False), (5, False),
+    ("/usr/local/bin/npx", True), ("~/bin/npx", True), ("C:\\Users\\a\\npx.cmd", True), ("D:/tools/npx", True),
+    ("\\\\server\\share\\npx", True), ("a/home/b", True),
+])
+def test_is_machine_path(value, expected):
+    assert is_machine_path(value) is expected

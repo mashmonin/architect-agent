@@ -43,9 +43,9 @@
 
 ## Claude Code
 
-Положите в корень проекта `.mcp.json` (пример — [`examples/host-mode/claude-code.mcp.json`](../examples/host-mode/claude-code.mcp.json)), заменив путь к клону архитектора. Claude Code запросит одобрение сервера при первом запуске (клонированный репозиторий не может одобрить свои серверы сам).
+Выполните один раз на машину: `uv run architect setup --apply`. Команда подключает сервер `architect` к Claude Code на пользовательском уровне (`claude mcp add --scope user`), то есть путь к клону остаётся в настройках хоста, а не в репозитории проекта. Без `--apply` она только печатает команду и пути. Если сервер уже подключён, команда его не перезаписывает. Дальше в своём проекте вызовите `/mcp__architect__init`.
 
-Другой способ — командой: `claude mcp add architect -- uv run --project /ПУТЬ/К/architect-agent architect mcp --project .`
+Образец для ручной настройки: [`examples/host-mode/claude-code.mcp.json`](../examples/host-mode/claude-code.mcp.json) (путь к клону подставьте из вывода `architect setup`; не коммитьте файл с ним). Если у вас Claude Code с проектным `.mcp.json`, при первом запуске он запросит одобрение сервера: клонированный репозиторий не может одобрить свои серверы сам.
 
 Команды появятся как слэш-команды: `/mcp__architect__validate`, `/mcp__architect__analyze`, `/mcp__architect__requirements <текст>`, `/mcp__architect__increment <текст>`, `/mcp__architect__discover`, `/mcp__architect__clean`.
 
@@ -53,7 +53,7 @@
 
 ## Codex
 
-Добавьте таблицу из [`examples/host-mode/codex-config.toml`](../examples/host-mode/codex-config.toml) в `~/.codex/config.toml` (или в `.codex/config.toml` доверенного проекта). Таймауты в примере увеличены: по умолчанию у Codex 10 секунд на старт и 60 на вызов, а первый `validate` запускает `npx`.
+`architect setup` печатает готовую таблицу с вашим путём; она та же, что в [`examples/host-mode/codex-config.toml`](../examples/host-mode/codex-config.toml). Добавьте её в `~/.codex/config.toml` (или в `.codex/config.toml` доверенного проекта). Таймауты в примере увеличены: по умолчанию у Codex 10 секунд на старт и 60 на вызов, а первый `validate` запускает `npx`.
 
 У Codex нет MCP-промптов (на странице документации они не описаны), поэтому сценарии команд берутся так: `architect prompt --list` и `architect prompt <команда>` печатают текст, который можно вставить в сессию. Фрагмент для `AGENTS.md`: [`examples/host-mode/AGENTS.md.snippet`](../examples/host-mode/AGENTS.md.snippet).
 
@@ -61,7 +61,7 @@
 
 Хук не даёт модели прочитать файл, в котором найдены секреты (токены, пароли, ключи, строки подключения). Он ничего не подменяет и не меняет, а только отказывает: поэтому файлы проекта не портятся, а модель получает объяснение, что делать дальше (номера строк, значения не показываются).
 
-Подключение: добавьте в `.claude/settings.json` проекта фрагмент из [`examples/host-mode/claude-code.settings.json`](../examples/host-mode/claude-code.settings.json). Он вешает `architect guard` на инструмент `Read`. Хук получает от Claude Code JSON на stdin и блокирует вызов кодом выхода 2 (так сказано в документации хука).
+Подключение: `architect setup --hook` печатает фрагмент с путём к вашему клону; сохраните его в `.claude/settings.local.json` проекта (этот файл Claude Code не отправляет в git). Образец: [`examples/host-mode/claude-code.settings.json`](../examples/host-mode/claude-code.settings.json). Он вешает `architect guard` на инструмент `Read`. Хук получает от Claude Code JSON на stdin и блокирует вызов кодом выхода 2 (так сказано в документации хука).
 
 Что важно знать:
 - **Это второй рубеж, а не гарантия.** Хук на `Read` не видит файлы, добавленные через `@`-ссылки в вашем запросе, чтение через `Bash` (`cat`) и поиск через `Grep`. Для жёстких запретов используйте правила разрешений Claude Code.

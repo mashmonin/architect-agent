@@ -58,7 +58,16 @@ uv run architect increment "Добавить сервис уведомлений
 
 Другая модель или провайдер: `uv run architect init` создаёт в текущей папке `architect.yaml` для правки (находится автоматически; другой файл — через `--config` или переменную `ARCHITECT_CONFIG`). Ключи кладутся в `.env` (образец — `.env.example`) и в конфиг не пишутся. Корпоративный прокси к GigaChat — необязательное расширение: [examples/corporate-proxy.yaml](examples/corporate-proxy.yaml).
 
-**Режим хоста.** Подключите MCP-сервер к Claude Code или Codex по примерам из [examples/host-mode](examples/host-mode). Команды станут слэш-командами `/mcp__architect__validate` и так далее (в Codex их нет: `architect prompt <команда>` печатает текст сценария).
+**Режим хоста — быстрый старт для коллеги.** Клон из GitHub работает на любой машине: в git нет путей к конкретному компьютеру ([spec 011](specs/011-portable-setup/spec.md)).
+
+```
+git clone <адрес этого репозитория> architect-agent
+cd architect-agent && uv sync
+uv run architect setup            # покажет команду и пути; ничего не меняет
+uv run architect setup --apply    # подключит сервер к Claude Code (пользовательские настройки, не репозиторий)
+```
+
+Затем откройте свой проект в Claude Code и вызовите `/mcp__architect__init`: агент проверит окружение и по шагам, с вашего согласия, настроит хук, просмотрщик и словарь; шаг со стилями появится после [spec 005](specs/005-style-dictionary/spec.md) (spec 012). Для Codex `setup` печатает фрагмент для `~/.codex/config.toml`; файл он не меняет. Машинные значения (например, нестандартный путь к `npx`) кладутся в `architect.local.yaml` рядом с `architect.yaml`: он в `.gitignore`, и его значения главнее. `uv run architect doctor` покажет найденные пути и предупредит о машинных путях в переносимом конфиге. Образцы настроек без `setup` лежат в [examples/host-mode](examples/host-mode). Команды станут слэш-командами `/mcp__architect__validate` и так далее (в Codex их нет: `architect prompt <команда>` печатает текст сценария).
 
 **Нет модели?** Вызовите в своём проекте `/mcp__architect__discover`: агент прочитает код и создаст `structurizr/`. Существующую модель сценарий не перезаписывает. Это черновик от LLM: проверьте элементы по таблице с файлами-источниками. Код проекта при этом читает ваш агент, без нашего маскирования ([spec 006](specs/006-discover/spec.md)).
 

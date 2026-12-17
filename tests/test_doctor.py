@@ -334,3 +334,41 @@ def test_doctor_needs_no_project_and_reads_no_project_files(tmp_path, proxy_serv
     cfg = write_config(tmp_path, proxy_models(proxy_server.base))
     code, out, err = run(capsys, "--config", str(cfg))
     assert SECRET not in out + err and all(SECRET not in str(r) for r in proxy_server.requests)
+
+
+# ---- переносимость (spec 011, задача 2) ----
+
+def test_found_command_is_printed_with_its_full_path(tmp_path):
+    result, _ = checks(tmp_path, PROXY + "mcp:\n  structurizr: {}\n", net=Net(which="/usr/local/bin/npx"))
+    assert "npx → /usr/local/bin/npx" in find(result, "MCP").detail
+
+
+def test_missing_command_hint_names_the_local_file_not_the_portable_one(tmp_path):
+    result, _ = checks(tmp_path, PROXY + "mcp:\n  structurizr: {}\n", net=Net(which=None))
+    hint = find(result, "MCP").hint
+    assert "architect.local.yaml" in hint and "mcp.structurizr.command" in hint
+
+
+def test_machine_path_in_the_portable_config_is_a_warning_with_the_key_and_the_fix(tmp_path):
+    body = PROXY + "mcp:\n  structurizr:\n    command: /Users/ivan/.local/bin/npx\n    args: [-y, ~/x]\n"
+    cfg = write_config(tmp_path, body)
+    result = run_doctor(load_config(cfg), config_path=cfg, environ={}, **Net().deps())
+    config = find(result, "Конфиг")
+    assert config.status == "warn"
+    assert "mcp.structurizr.command" in config.detail and "mcp.structurizr.args.1" in config.detail
+    assert "architect.local.yaml" in config.hint
+    assert "http" not in config.detail  # api_base — адрес, а не путь: не ругаемся
+
+
+def test_portable_config_without_machine_paths_is_ok(tmp_path):
+    cfg = write_config(tmp_path, PROXY + "mcp:\n  structurizr:\n    command: npx\n")
+    result = run_doctor(load_config(cfg), config_path=cfg, environ={}, **Net().deps())
+    assert find(result, "Конфиг").status == "ok"
+
+
+def test_machine_path_in_the_local_layer_is_fine_and_the_layer_is_named(tmp_path):
+    cfg = write_config(tmp_path, PROXY + "mcp:\n  structurizr:\n    command: npx\n")
+    (tmp_path / "architect.local.yaml").write_text("mcp:\n  structurizr:\n    command: /opt/node/bin/npx\n", encoding="utf-8")
+    result = run_doctor(load_config(cfg), config_path=cfg, environ={}, **Net(which="/opt/node/bin/npx").deps())
+    config = find(result, "Конфиг")
+    assert config.status == "ok" and "architect.local.yaml" in config.detail
