@@ -5,8 +5,8 @@ from architect.core.config import PACKAGE_DIR, ConfigError
 from architect.core.styles import load_dictionary
 
 PROMPTS_DIR = PACKAGE_DIR / "prompts"  # данные пакета (ADR 0015)
-COMMANDS = ("validate", "analyze", "requirements", "increment", "discover", "clean")
-HOST_ONLY_COMMANDS = ("discover", "clean")  # меняют файлы, а это умеет только хост (ADR 0018, 0022)
+COMMANDS = ("validate", "analyze", "requirements", "increment", "discover", "clean", "init")
+HOST_ONLY_COMMANDS = ("discover", "clean", "init")  # меняют файлы, а это умеет только хост (ADR 0018, 0022, 0024)
 AGENT_COMMANDS = tuple(c for c in COMMANDS if c not in HOST_ONLY_COMMANDS)  # команды автономного режима
 
 
@@ -40,16 +40,25 @@ DESCRIPTIONS = {
     "increment": "Предложить изменение модели: сводка, таблица и DSL-блоки (файлы не меняются)",
     "discover": "Изучить код проекта и создать папку structurizr/ с первой моделью (файлы пишет ваш агент)",
     "clean": "Убрать из проекта файлы архитектуры, созданные агентом: список, подтверждение, удаление",
+    "init": "Первичная настройка проекта: окружение, хук, стили, просмотрщик, словарь; необязательный шаг — аргумент step",
 }
 TEXT_COMMANDS = ("requirements", "increment")  # принимают текст от пользователя
+STEP_COMMANDS = ("init",)  # принимают необязательное имя шага (spec 012)
 
 _HOST_NOTE = ("Примечание для хоста: инструмент `read_file` из текста выше — это ваш собственный инструмент чтения "
-              "файлов; инструменты `read_dsl`, `read_structure`, `validate`, `inspect`, `scan` и `clean_list` предоставляет MCP-сервер architect.")
+              "файлов; инструменты `read_dsl`, `read_structure`, `validate`, `inspect`, `scan`, `clean_list` и `init_status` предоставляет MCP-сервер architect.")
 
 
 def host_prompt(command: str, text: str | None = None) -> str:
     """Промпт команды для хоста (MCP-промпт или `architect prompt`): текст команды + ввод пользователя."""
     body = load_prompt(command).rstrip()
+    if command in STEP_COMMANDS:  # text — необязательное имя шага; незнакомое имя отклоняем до запуска сценария
+        from architect.core.init_status import CHECKS
+        step = (text or "").strip()
+        if step and step not in CHECKS:
+            raise ConfigError(f"Неизвестный шаг «{step}». Допустимо: {', '.join(CHECKS)}")
+        scope = f"Выполни только шаг `{step}`." if step else "Выполни команду."
+        return f"{body}\n\n---\n\n{_HOST_NOTE}\n\n{scope}\n"
     if command in TEXT_COMMANDS:
         if not (text or "").strip():
             raise ConfigError(f"Для команды {command} нужен текст")

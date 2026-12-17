@@ -14,12 +14,12 @@ from mcp_helpers import PATH, REAL, MODEL, serve
 
 def test_exposes_exactly_these_tools_and_no_read_file(env):
     with serve(env) as s:
-        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list", "validate", "inspect"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list", "init_status", "validate", "inspect"}
 
 
 def test_no_remote_flag_hides_validate_and_inspect_and_never_starts_the_remote(env):
     with serve(env, "--no-remote") as s:
-        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list"}
+        assert set(s.tool_names) == {"read_dsl", "read_structure", "scan", "clean_list", "init_status"}
         s.call("read_dsl", PATH)
     assert env.received() == [] and not env.record.exists()
 
@@ -164,6 +164,29 @@ def test_clean_list_refusal_is_a_tool_error_and_the_server_survives(env):
         assert not s.call("scan", {}).is_error
 
 
+# ---- init_status ----
+
+def test_init_status_reports_all_steps_and_changes_nothing(env):
+    before = sorted(env.project.rglob("*"))
+    with serve(env, "--no-remote") as s:
+        result = s.call("init_status", {})
+    assert not result.is_error
+    for key in ("environment", "portability", "guard", "docker", "dictionary"):
+        assert f"Шаг «{key}»" in result.text
+    for value in REAL:
+        assert value not in result.text
+    assert sorted(env.project.rglob("*")) == before and env.received() == []
+
+
+def test_init_status_one_step_and_unknown_step(env):
+    with serve(env, "--no-remote") as s:
+        one = s.call("init_status", {"step": "dictionary"})
+        assert "Шаг «dictionary»" in one.text and "Шаг «guard»" not in one.text
+        bad = s.call("init_status", {"step": "nope"})
+        assert bad.is_error and "Допустимо" in bad.text
+        assert not s.call("scan", {}).is_error
+
+
 # ---- запуск ----
 
 def test_missing_project_is_a_clear_startup_error(env, tmp_path):
@@ -211,18 +234,25 @@ def test_commands_are_exposed_as_prompts(env):
     with serve(env) as s:
         names = {p.name for p in s.prompts}
         described = all(p.description for p in s.prompts)
-    assert names == {"validate", "analyze", "requirements", "increment", "discover", "clean"} and described
+    assert names == {"validate", "analyze", "requirements", "increment", "discover", "clean", "init"} and described
 
 
 def test_validate_prompt_is_hidden_without_the_remote(env):
     with serve(env, "--no-remote") as s:
-        assert {p.name for p in s.prompts} == {"analyze", "requirements", "increment", "discover", "clean"}
+        assert {p.name for p in s.prompts} == {"analyze", "requirements", "increment", "discover", "clean", "init"}
 
 
 def test_text_commands_take_a_text_argument_the_others_take_none(env):
     with serve(env) as s:
         args = {p.name: [a for a, _ in p.arguments] for p in s.prompts}
-    assert args == {"validate": [], "analyze": [], "requirements": ["text"], "increment": ["text"], "discover": [], "clean": []}
+    assert args == {"validate": [], "analyze": [], "requirements": ["text"], "increment": ["text"], "discover": [], "clean": [], "init": ["step"]}
+
+
+def test_init_prompt_works_with_and_without_a_step(env):
+    with serve(env) as s:
+        everything = s.get_prompt("init")
+        one = s.get_prompt("init", {"step": "dictionary"})
+    assert "Выполни команду." in everything and "Выполни только шаг `dictionary`." in one
 
 
 def test_prompt_body_is_the_command_prompt_plus_the_users_input(env):

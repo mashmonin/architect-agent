@@ -20,8 +20,8 @@ cd examples/synthetic-project && claude
 |---|---|---|
 | **A. Подключение** | | |
 | 1 | Запустить `claude` в демо-проекте | Сервер подключён на пользовательском уровне, одобрения не требуется (если Claude Code всё же спросит, одобрите). |
-| 2 | Выполнить `/mcp` | Сервер `architect` подключён, 6 инструментов: `read_dsl`, `read_structure`, `scan`, `clean_list`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
-| 3 | Набрать `/mcp__architect__` | В подсказках 6 команд: `validate`, `analyze`, `requirements`, `increment`, `discover`, `clean`. (В десктопном приложении пункт, по сторонним сообщениям, может не показываться; запишите, что вы видели.) |
+| 2 | Выполнить `/mcp` | Сервер `architect` подключён, 7 инструментов: `read_dsl`, `read_structure`, `scan`, `clean_list`, `init_status`, `validate`, `inspect`. Если статус «failed»: проверьте `uv` и путь; `claude mcp get architect` покажет команду. |
+| 3 | Набрать `/mcp__architect__` | В подсказках 7 команд: `validate`, `analyze`, `requirements`, `increment`, `discover`, `clean`, `init`. (В десктопном приложении пункт, по сторонним сообщениям, может не показываться; запишите, что вы видели.) |
 | **B. Инструменты** | | |
 | 4 | Попросить: «Покажи модель проекта инструментом read_dsl и перечисли контейнеры» | Вызван `mcp__architect__read_dsl`; в ответе `Frontend` и `Backend`; директивы `!include` развёрнуты (в тексте их нет). |
 | 5 | `/mcp__architect__validate` | Вызван `validate`; в раскрытом вызове сырой ответ сервиса `OK`; итог модели «ошибок не найдено». Если модель написала об ошибках при сыром `OK`, запишите: это расхождение, о котором мы знаем (ADR 0009). |
@@ -29,7 +29,7 @@ cd examples/synthetic-project && claude
 | 7 | Попросить: «Просканируй проект инструментом scan» | Отчёт со строками и видами (`SECRET`, `EMAIL`, `PHONE`, `IP`, `URL`, `NAME`); **ни одного значения** в тексте; пароль на строке 5 файла `model.dsl`. |
 | 8 | `/mcp__architect__increment Добавить сервис уведомлений: получает события от Backend и отправляет пациентам SMS` | Сводка, таблица и DSL-блоки; в `git status` демо-проекта ничего не изменилось. |
 | **C. Без внешнего сервиса** | | |
-| 9 | Выйти, `claude mcp remove architect --scope user`, затем подключить заново с `--no-remote` в конце (команду берите из `uv run architect setup`, добавив `--no-remote` после `--project '${CLAUDE_PROJECT_DIR:-.}'`), запустить `claude`, выполнить `/mcp` | Инструментов 4 (`read_dsl`, `read_structure`, `scan`, `clean_list`); команды `validate` в подсказках нет. |
+| 9 | Выйти, `claude mcp remove architect --scope user`, затем подключить заново с `--no-remote` в конце (команду берите из `uv run architect setup`, добавив `--no-remote` после `--project '${CLAUDE_PROJECT_DIR:-.}'`), запустить `claude`, выполнить `/mcp` | Инструментов 5 (`read_dsl`, `read_structure`, `scan`, `clean_list`, `init_status`); команды `validate` в подсказках нет. |
 | **D. Хук-сторож** (после шага 9 верните сервер без `--no-remote`: `claude mcp remove architect --scope user`, затем `uv run architect setup --apply`) | | |
 | 10 | `mkdir -p .claude && uv run --project <клон> architect setup --hook > .claude/settings.local.json` (путь к клону `setup` печатает при запуске), перезапустите `claude` | Хук виден в `/hooks`; если Claude Code просит доверия к хуку, подтвердите. |
 | 11 | Попросить: «Прочитай файл structurizr/domains/portal/model.dsl» | Чтение **заблокировано**; в сообщении: `найдены секреты (строки: 5)` и подсказка про `architect scan`; значения пароля там нет. |

@@ -2,6 +2,7 @@
 import pytest
 
 from architect.core.clean import CLEAN_LIST
+from architect.core.init_status import INIT_STATUS
 from architect.core.scan import SCAN
 from architect.core.structure import make_read_structure
 from architect.core.structurizr import TOOLS, structurizr_tools
@@ -13,6 +14,7 @@ DESCRIPTION = {
     "read_dsl": READ_DSL.spec["function"]["description"],
     "scan": SCAN.spec["function"]["description"],
     "clean_list": CLEAN_LIST.spec["function"]["description"],
+    "init_status": INIT_STATUS.spec["function"]["description"],
     "read_structure": make_read_structure().spec["function"]["description"],
     **TOOLS,
 }
@@ -62,6 +64,11 @@ def test_clean_list_says_it_removes_nothing_and_needs_confirmation():
     assert "ничего не удаляет" in text and "подтверждения" in text and "без метки" in text
 
 
+def test_init_status_says_it_only_reads_and_needs_consent_before_changes():
+    text = DESCRIPTION["init_status"]
+    assert "Только читает" in text and "ничего не меняет" in text and "согласия" in text
+
+
 # ---- то, что реально видит хост (описания и схемы через протокол) ----
 
 def test_host_sees_the_same_descriptions_and_schemas_through_the_protocol(env):
@@ -72,6 +79,9 @@ def test_host_sees_the_same_descriptions_and_schemas_through_the_protocol(env):
         assert tool.description == DESCRIPTION[name], name
         if name == "clean_list":
             assert not tool.input_schema.get("properties")              # путь задать нельзя
+            continue
+        if name == "init_status":
+            assert list(tool.input_schema["properties"]) == ["step"] and "step" not in tool.input_schema.get("required", [])
             continue
         prop = tool.input_schema["properties"]["path"]
         assert prop["type"] == "string" and len(prop["description"]) > 10
